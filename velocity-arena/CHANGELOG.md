@@ -1,5 +1,27 @@
 # Changelog
 
+## [1.3.0] — 2026-11-29 — más parecido al juego real del género
+Especificación previa e investigación: `docs/PROMPT_REALISMO.md`.
+### Añadido
+- **Puntos y estadísticas** por jugador con avisos en pantalla: gol 100 (+20 aéreo, +20
+  lejano, +25 en prórroga, +25 triplete), asistencia 50, parada 50, parada épica 75, tiro a
+  puerta 10, centro 10, despeje 20 (valores de referencia del género). Detección por
+  trayectoria del balón antes y después de cada toque. También en línea.
+- **Marcador completo** manteniendo Tab y tabla final con **MVP** (+50 CR si eres tú).
+- **Repetición de cada gol** con cámara de retransmisión y cámara lenta en el remate;
+  se salta con saltar o turbo.
+- **Onda expansiva del gol** que lanza a los coches cercanos.
+- **Prórroga** con reloj que cuenta hacia arriba (+0:23).
+- **Chat rápido** con las teclas 1–5 visible para todos en la sala; los bots también comentan.
+- **Ajustes de cámara** (FOV, distancia, altura, ángulo, rigidez, velocidad de giro) con los
+  valores habituales de jugador de PC por defecto, e indicador de cámara de balón.
+- **Entrenamiento libre**: cancha vacía, turbo infinito, R recoloca balón y coche.
+- **Ambiente**: público de fondo y rugido en los goles. Los bots tienen nombre.
+### Corregido
+- La página no arrancaba si se cerraba durante una clasificatoria (variables leídas antes de
+  declararse al aplicar la derrota por abandono).
+- El primer mensaje de chat de cada jugador se descartaba como antiguo.
+
 ## [1.2.0] — 2026-11-29 — diseño general profesional
 ### Cambiado
 - Interfaz rehecha con un sistema visual propio: barra superior fija (marca, secciones Jugar /
