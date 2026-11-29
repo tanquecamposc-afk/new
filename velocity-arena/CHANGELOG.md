@@ -1,5 +1,31 @@
 # Changelog
 
+## [1.1.0] — 2026-11-27 — competitivo, recompensas y tienda nueva
+Especificación previa: `docs/PROMPT_COMPETITIVO.md`.
+### Añadido
+- **Modo competitivo**: rangos Bronce → Plata → Oro → Platino → Diamante → Campeón (I–III) y
+  Leyenda, 100 PR por división, colas Normal / Difícil / Élite, 3 partidas de
+  posicionamiento con puntos dobles, abandonar (salir o cerrar la pestaña) cuenta como
+  derrota, recompensas exclusivas de rango (una vez). Rivales IA del nivel de tu rango.
+- **IA con nivel de habilidad** (0–1): reacción, predicción, puntería, posicionamiento,
+  turbo, esquives y tiros aéreos. Medido en 1 contra 1: 0,15 vs 0,95 → 3–27 goles;
+  0,3 vs 0,6 → 9–14; 0,6 vs 0,9 → 13–19.
+- **Desafíos diarios** (3 al día, iguales para todos) que pagan XP y créditos una vez.
+- **Explosiones de gol** como nueva ranura (Clásica, Confeti, Glaciar, Supernova, Volcán,
+  Campeón), visibles en línea. Pinturas Caramelo, Iridiscente, Platino y Leyenda; estelas
+  Rayo, Infierno, Tóxico, Plata, Diamante y Leyenda; más acentos y llantas.
+- **Tienda nueva**: pestañas, coche de la semana (−15 %), ofertas del día con cuenta atrás,
+  packs con descuento y vista de detalle con **probar en el coche** antes de comprar.
+### Cambiado
+- Pase: curva más rápida al principio (400 XP el nivel 2), recompensa en todos los niveles
+  y hitos grandes cada 5 (Supernova, Striker, Volcán, Caramelo + Infierno, Iridiscente,
+  Nova GT + Cromo). Las clasificatorias dan +25 % de XP y créditos.
+### Corregido
+- En móvil todos los paneles se salían de la pantalla (faltaba `box-sizing: border-box`).
+- En móvil la ayuda de teclado se mostraba como una columna estrecha encima del juego y el
+  indicador de turbo tapaba los botones táctiles.
+- En el garaje, los objetos exclusivos de rango mostraban el precio como "undefined".
+
 ## [1.0.0] — 2026-11-27 — controles Pro PC, 6 coches y progresión
 Especificación previa: `docs/PROMPT_PROGRESION.md`.
 ### Añadido
