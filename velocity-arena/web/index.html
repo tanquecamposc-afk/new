@@ -4243,7 +4243,7 @@ function walletBar() {
 // The UI (panel, top bar) is created further down; saves that happen while the page boots
 // (e.g. the abandoned-ranked penalty) must not touch it yet: a "typeof" check does not help,
 // because reading a const before its declaration throws.
-let uiReady = false;
+var uiReady = false;   // "var" on purpose: it must be readable (as undefined) before this line runs
 function refreshWallet() { if (!uiReady) return; const w = document.getElementById("wallet"); if (w) w.replaceWith(walletBar()); if (!game) renderTopbar(); }
 function modeCard(kicker, title, desc, meta, onclick, hero, glyphCol) {
   const b = h("button", { class: "mode" + (hero ? " hero" : ""), type: "button", onclick }, [h("span", { class: "mk", text: kicker }), h("span", { class: "mt", text: title }), h("span", { class: "md", text: desc }), h("span", { class: "mm" }, meta)]);
