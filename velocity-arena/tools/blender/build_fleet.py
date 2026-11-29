@@ -464,9 +464,11 @@ def car_shell(name, d, M, stations=56):
     o = link(name, me)
     o.data.materials.append(M["Paint"])
     o.data.materials.append(M["Glass"])
+    # One subdivision level: the loft is already dense along its length (56 stations), and a
+    # second level quadrupled the triangles (and the page size) for no visible gain in game.
     s = o.modifiers.new("sub", "SUBSURF")
-    s.levels = 2
-    s.render_levels = 2
+    s.levels = 1
+    s.render_levels = 1
     for p in o.data.polygons:
         p.use_smooth = True
     return o, P
@@ -552,6 +554,58 @@ DESIGNS = {
         "cabin": (-0.22, 0.48), "windscreen": 0.20, "rearwin": 0.20,
         "wing": (0.34, 0.55, 0.92, "dual"), "vents": True, "scoop": True,
     },
+    # Hot hatch: short overhangs, tall roof that runs far back, roof spoiler, wide arches.
+    "vortex": {
+        "nose_z": -0.76, "tail_z": 0.48, "wheels": [(0.36, -0.50), (0.36, 0.35)], "R": 0.2, "tire_w": 0.15, "spokes": 8,
+        "w": [(-0.76, 0.32), (-0.70, 0.42), (-0.55, 0.45), (0.0, 0.45), (0.35, 0.47), (0.45, 0.45), (0.48, 0.40)],
+        "bulge": 0.045,
+        "yb": [(-0.76, 0.03), (-0.68, -0.04), (0.40, -0.04), (0.48, 0.04)],
+        "belt": [(-0.76, 0.10), (-0.70, 0.16), (-0.50, 0.20), (0.0, 0.22), (0.48, 0.24)],
+        "top": [(-0.76, 0.11), (-0.70, 0.18), (-0.52, 0.23), (-0.36, 0.25), (-0.24, 0.36), (-0.08, 0.45), (0.20, 0.46), (0.36, 0.44),
+                (0.44, 0.36), (0.48, 0.30)],
+        "roofw": [(-0.36, 0.38), (-0.10, 0.33), (0.30, 0.33), (0.44, 0.35)],
+        "cabin": (-0.36, 0.46), "windscreen": 0.22, "rearwin": 0.10,
+        "wing": (0.475, 0.39, 0.66, "roof"), "vents": True,
+    },
+    # Grand tourer: very long hood, cabin far back, tapering boat tail with a ducktail.
+    "halcon": {
+        "nose_z": -0.88, "tail_z": 0.62, "wheels": [(0.36, -0.56), (0.36, 0.42)], "R": 0.19, "tire_w": 0.16, "spokes": 9,
+        "w": [(-0.88, 0.26), (-0.82, 0.37), (-0.62, 0.42), (-0.20, 0.42), (0.20, 0.45), (0.45, 0.46), (0.58, 0.40), (0.62, 0.30)],
+        "bulge": 0.045,
+        "yb": [(-0.88, 0.02), (-0.80, -0.045), (0.52, -0.045), (0.62, 0.05)],
+        "belt": [(-0.88, 0.05), (-0.82, 0.10), (-0.60, 0.15), (-0.10, 0.17), (0.30, 0.20), (0.62, 0.17)],
+        "top": [(-0.88, 0.06), (-0.82, 0.12), (-0.60, 0.17), (-0.12, 0.20), (-0.02, 0.28), (0.12, 0.36), (0.26, 0.37), (0.38, 0.34),
+                (0.50, 0.31), (0.62, 0.26)],
+        "roofw": [(-0.12, 0.30), (0.10, 0.26), (0.30, 0.27), (0.42, 0.30)],
+        "cabin": (-0.12, 0.42), "windscreen": 0.20, "rearwin": 0.10,
+        "wing": None, "ducktail": True, "vents": True,
+    },
+    # Off-road pickup: tall cab, open bed with rails, roll bar, cab light bar, bull bar.
+    "titan": {
+        "nose_z": -0.74, "tail_z": 0.53, "wheels": [(0.37, -0.47), (0.37, 0.37)], "R": 0.22, "tire_w": 0.17, "spokes": 6,
+        "w": [(-0.74, 0.38), (-0.68, 0.45), (-0.50, 0.47), (0.50, 0.47), (0.53, 0.44)],
+        "bulge": 0.045,
+        "yb": [(-0.74, 0.10), (-0.66, 0.0), (0.46, 0.0), (0.53, 0.08)],
+        "belt": [(-0.74, 0.20), (-0.66, 0.28), (-0.45, 0.32), (0.53, 0.34)],
+        "top": [(-0.74, 0.22), (-0.66, 0.30), (-0.45, 0.34), (-0.32, 0.36), (-0.22, 0.52), (-0.08, 0.58), (0.06, 0.58), (0.12, 0.52),
+                (0.17, 0.36), (0.53, 0.355)],
+        "roofw": [(-0.32, 0.40), (-0.10, 0.38), (0.10, 0.38)],
+        "cabin": (-0.32, 0.14), "windscreen": 0.14, "rearwin": 0.05,
+        "wing": None, "pickup": True,
+    },
+    # Shark-nosed hypercar: needle nose, cab-forward bubble, dorsal fin, dual-plane wing.
+    "mako": {
+        "nose_z": -0.82, "tail_z": 0.50, "wheels": [(0.36, -0.50), (0.36, 0.35)], "R": 0.2, "tire_w": 0.15, "spokes": 7,
+        "w": [(-0.82, 0.20), (-0.76, 0.36), (-0.60, 0.44), (-0.30, 0.40), (0.05, 0.44), (0.30, 0.49), (0.45, 0.47), (0.50, 0.40)],
+        "bulge": 0.05,
+        "yb": [(-0.82, -0.01), (-0.74, -0.055), (0.42, -0.055), (0.50, 0.03)],
+        "belt": [(-0.82, 0.02), (-0.76, 0.07), (-0.60, 0.12), (-0.30, 0.14), (0.10, 0.17), (0.50, 0.20)],
+        "top": [(-0.82, 0.03), (-0.76, 0.08), (-0.60, 0.13), (-0.42, 0.15), (-0.32, 0.24), (-0.18, 0.33), (-0.02, 0.34), (0.12, 0.30),
+                (0.28, 0.25), (0.42, 0.23), (0.50, 0.22)],
+        "roofw": [(-0.42, 0.27), (-0.20, 0.22), (0.00, 0.22), (0.15, 0.24)],
+        "cabin": (-0.42, 0.20), "windscreen": 0.20, "rearwin": 0.10,
+        "wing": (0.40, 0.44, 0.94, "dual"), "vents": True, "cfin": True,
+    },
 }
 
 
@@ -616,10 +670,15 @@ def build(name, d):
         wy, wz2, ww, kind = w
         box("Wing", (0, wy, wz2), (ww, 0.02, 0.16), M["Carbon"], 0.008, rot=(-9, 0, 0))
         box("WingLED", (0, wy + 0.011, wz2 + 0.075), (ww * 0.94, 0.005, 0.01), M["LED"], 0.0)
+        if kind == "roof":   # low spoiler at the trailing edge of the roof (hatchback)
+            for sx in (-1, 1):
+                box("RoofPlate", (sx * ww / 2, wy - 0.01, wz2), (0.01, 0.05, 0.14), M["Carbon"], 0.004)
         if kind == "dual":
             box("Wing2", (0, wy + 0.055, wz2 + 0.05), (ww * 0.95, 0.015, 0.085), M["Carbon"], 0.006, rot=(-18, 0, 0))
         for sx in (-1, 1):
             box("Endplate", (sx * ww / 2, wy + 0.015, wz2 + 0.01), (0.012, 0.09, 0.21), M["Carbon"], 0.006, rot=(-6, 0, 0))
+            if kind == "roof":
+                continue
             if kind == "swan":
                 base_y = P.top(wz2 + 0.02)
                 h = wy - base_y
@@ -646,6 +705,25 @@ def build(name, d):
         box("SnorkelHead", (P.w(-0.3) * 0.98, P.belt(-0.3) + 0.23, -0.32), (0.055, 0.05, 0.09), M["Carbon"], 0.012)
     if d.get("ducktail"):
         box("Ducktail", (0, P.top(tz - 0.06) + 0.012, tz - 0.05), (2 * P.w(tz - 0.06) * 0.92, 0.018, 0.1), M["Carbon"], 0.006, rot=(14, 0, 0))
+    if d.get("pickup"):
+        bz = (d["cabin"][1] + tz) / 2
+        bed_y = P.belt(bz)
+        box("BedFloor", (0, bed_y - 0.015, bz + 0.02), (2 * P.w(bz) * 0.82, 0.02, tz - d["cabin"][1] - 0.04), M["Carbon"], 0.004)
+        for sx in (-1, 1):
+            box("BedRail", (sx * P.w(bz) * 0.93, bed_y + 0.025, bz + 0.02), (0.03, 0.03, tz - d["cabin"][1] - 0.02), M["Trim"], 0.006)
+            box("RollPost", (sx * 0.33, bed_y + 0.12, d["cabin"][1] + 0.06), (0.03, 0.24, 0.03), M["Trim"], 0.006, rot=(8, 0, 0))
+        box("RollBar", (0, bed_y + 0.24, d["cabin"][1] + 0.04), (0.7, 0.03, 0.03), M["Trim"], 0.006)
+        ry = P.top(d["cabin"][0] + 0.16) + 0.04
+        box("CabLights", (0, ry, d["cabin"][0] + 0.18), (0.5, 0.03, 0.04), M["Trim"], 0.006)
+        for lx in (-0.18, -0.06, 0.06, 0.18):
+            cyl("Lamp", (lx, ry, d["cabin"][0] + 0.155), 0.018, 0.01, M["LightFront"], "z", 16)
+        box("SkidPlate", (0, P.yb(nz + 0.05), nz + 0.04), (0.6, 0.04, 0.1), M["Chrome"], 0.01, rot=(-24, 0, 0))
+        box("Bullbar", (0, P.belt(nz) - 0.02, nz - 0.035), (0.52, 0.028, 0.028), M["Trim"], 0.008)
+        for sx in (-1, 1):
+            box("BullPost", (sx * 0.2, P.belt(nz) - 0.07, nz - 0.03), (0.028, 0.1, 0.028), M["Trim"], 0.006)
+    if d.get("cfin"):
+        fz = (d["cabin"][1] + tz) / 2
+        box("DorsalFin", (0, P.top(fz) + 0.05, fz), (0.012, 0.1, tz - d["cabin"][1] + 0.05), M["Paint"], 0.006, rot=(-7, 0, 0))
     if d.get("fins"):
         for sx in (-1, 1):
             fzz = 0.36
@@ -655,7 +733,7 @@ def build(name, d):
     bpy.ops.object.select_all(action="DESELECT")
     build_wheel(M, R, d["tire_w"], d["spokes"])
     path = os.path.join(OUT_DIR, f"{name}.glb")
-    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=False, export_apply=True, export_yup=True)
+    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=False, export_apply=True, export_yup=True, export_texcoords=False)
     print("exported", path, "body tris:", tris)
 
 

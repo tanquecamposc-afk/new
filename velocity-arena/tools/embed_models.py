@@ -11,7 +11,7 @@ import re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HTML = os.path.join(ROOT, "web", "index.html")
-IDS = ["velocity_x", "bastion", "lancer", "striker", "specter", "nova_gt"]
+IDS = ["velocity_x", "bastion", "lancer", "striker", "specter", "nova_gt", "vortex", "halcon", "titan", "mako"]
 
 blocks = []
 for car in IDS:

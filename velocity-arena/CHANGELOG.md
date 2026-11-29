@@ -1,5 +1,31 @@
 # Changelog
 
+## [1.4.0] — 2026-11-29 — competitivo completo, mapas, modos y 4 coches nuevos
+Especificación previa: `docs/PROMPT_MODOS_MAPAS.md`.
+### Añadido
+- **Competitivo por listas**: Duelo (1v1), Dobles (2v2) y Estándar (3v3), cada una con su
+  propio rango, PR, máximo alcanzado, racha e **historial de las últimas 10** (resultado,
+  marcador, PR y mapa). Los guardados antiguos pasan su rango a Dobles.
+- **Temporada 1 · Ignición** con fecha de fin: 10 victorias siendo de un rango (o superior)
+  desbloquean su recompensa de temporada (créditos + estela exclusiva «T1 …»), un nivel cada vez.
+- **Pantalla de enfrentamiento** con emblemas de rango de cada jugador, media de los equipos y
+  mapa; cuenta atrás antes de empezar. Búsqueda con reloj.
+- **Resultado animado**: el PR cuenta hacia el valor final, la barra avanza, el emblema cambia
+  al subir/bajar y aparece «¡ASCENSO!» o «DESCENSO».
+- Avisos de **ascenso** (cerca del siguiente rango), **descenso** (a punto de bajar) y rachas.
+- Cada clasificatoria se juega en un **mapa aleatorio**.
+- **5 mapas**: Estadio Central, Puerto Neón, Cúpula Glaciar, Cañón Solar y Bóveda Abisal, con
+  cielo, niebla, luz, césped, gradas, decorado y partículas (nieve, polvo, burbujas) propios.
+- **5 modos**: Fútbol, Caos (6 potenciadores cada 10 s, tecla F / botón Y), Buscador (el balón
+  busca la portería rival tras cada toque), Balón gigante y Gravedad lunar. Los bots usan los
+  potenciadores. Modo y mapa viajan a los invitados en las salas.
+- **4 coches nuevos**: Vortex (compacto rally), Halcón, Titán (pickup) y Mako (aleta dorsal),
+  con la hitbox de una familia existente. Los modelos pesan la mitad que antes.
+### Verificado (Playwright, con la CSP del visor)
+- Competitivo 23/23, mapas y modos 19/19 (mediciones: radio del balón 2,0; caída 2,5 veces más
+  lenta en lunar; cada potenciador con la tecla F real), modo y mapa sincronizados entre dos
+  pestañas.
+
 ## [1.3.0] — 2026-11-29 — más parecido al juego real del género
 Especificación previa e investigación: `docs/PROMPT_REALISMO.md`.
 ### Añadido
