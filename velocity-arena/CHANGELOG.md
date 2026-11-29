@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.2.0] — 2026-11-29 — diseño general profesional
+### Cambiado
+- Interfaz rehecha con un sistema visual propio: barra superior fija (marca, secciones Jugar /
+  Competitivo / Garaje / Tienda / Pase / Ajustes, y a la derecha rango, nivel y créditos),
+  una sola columna de contenido y el coche del garaje visible a la derecha.
+- Portada con tarjetas de modo (Competitivo, Con amigos, Contra bots) y franja «Hoy»
+  (ruleta, desafíos, pase). Nueva página «Con amigos» (nombre, crear, unirse, salas abiertas).
+- Tipografía: Saira Condensed para títulos y navegación, Chakra Petch para cifras, Inter para
+  texto. Forma propia: esquinas achaflanadas de automovilismo en paneles, tarjetas y botones.
+- Rareza como franja de color en cada artículo; pestañas inclinadas; HUD con marcador en
+  trapecios de color de equipo; pantalla de carga con la marca.
+- La barra superior se oculta en partida; en móvil pasa a dos filas con secciones deslizables.
+
 ## [1.1.0] — 2026-11-27 — competitivo, recompensas y tienda nueva
 Especificación previa: `docs/PROMPT_COMPETITIVO.md`.
 ### Añadido
