@@ -1,5 +1,44 @@
 # Changelog
 
+## [1.6.0] — 2026-11-30 — rendimiento, fluidez y corrección de errores
+Causas raíz y soluciones de cada error: `docs/PROMPT_RENDIMIENTO.md`. Pruebas: `tests/web/`.
+### Corregido
+- Tirones en el primer gol, demoliciones y al empezar partida: se añadían/quitaban luces y three.js
+  recompilaba todos los shaders. Luces fijas atenuadas y shaders precompilados al cargar.
+- Fuga de memoria entre partidas y en el garaje (materiales, llamas, sombras y etiquetas).
+- El HUD reescribía la página cada fotograma (diseño y estilos recalculados sin parar).
+- Reloj: la cuenta atrás duraba un tick de más; un gol del empate a 0:00 hacía un saque normal
+  antes de la prórroga; el reloj ahora espera al toque en cada saque (como en el género).
+- En línea: al reiniciar el anfitrión los invitados se quedaban congelados; un evento (gol,
+  demolición, fin) podía tapar al anterior; el reloj del invitado saltaba.
+- En línea: correcciones/teletransportes del coche propio. Buffer de entradas numeradas, una por
+  tick, emparejadas por número aunque lleguen tarde.
+- Bots atascados contra el lateral de la portería (20 casos en 10 min → 0).
+- Salir de una clasificatoria de Duelo/Estándar restaba PR a Dobles.
+- Las partidas locales no se pausaban con el menú abierto.
+### Mejorado
+- Almohadillas instanciadas, ruedas fusionadas (1 llamada por rueda), público por sectores con
+  recorte por cámara, sombras solo de piezas visibles, cinta LED sin subidas de textura.
+- Partículas sin basura y con subida parcial; campo de distancias más barato.
+- Resolución dinámica (Ajustes) para mantener 50+ FPS en equipos modestos sin bajar la calidad.
+### Medidas (Chromium con render por software, sin GPU; los FPS absolutos no son los de un PC real)
+| | Antes | Después |
+|---|---|---|
+| Llamadas de dibujo (Alto, 3v3) | 554 | 210 |
+| Llamadas de dibujo (Competitivo, 3v3) | 282 | 151 |
+| Triángulos (Alto) | 970 mil | 832 mil |
+| Peor fotograma (Competitivo) | 2.700 ms | 183 ms |
+| 1 % bajo (Competitivo) | 1,2 FPS | 5,7 FPS |
+| Variación de fotograma (Competitivo) | 143 ms | 20 ms |
+| Envío de render por fotograma (JS) | 7,5 ms | 3,2 ms |
+| Diseños de página / recálculos de estilo por medición | 275 / 347 | 32 / 39 |
+| Basura generada | 6,3 MB/s | 4,9 MB/s |
+| Red 120 ms ±40 ms 10 % pérdida: corrección mediana / máx. | 21,7 cm / 1,0 m (publicada) | 0–0,2 cm / 0,33 m |
+| Red 200 ms ±80 ms 20 % pérdida: máx. | — | 0,83 m, sin teletransportes |
+| Sesión de 20 min (3 partidas seguidas) | — | memoria 30 → 32,6 MB tras GC, sin errores |
+- Coste: la carga inicial tarda 2–4 s más porque los shaders se compilan al cargar en lugar de
+  en mitad de la partida.
+
 ## [1.5.0] — 2026-11-30 — calidad visual y errores visuales
 Especificación previa: `docs/PROMPT_VISUAL.md`.
 ### Corregido

@@ -1,0 +1,24 @@
+const { chromium } = require('playwright'); const fs=require('fs'),path=require('path'),http=require('http');
+const PKG='/tmp/claude-0/threepkg/package'; const MIN=+(process.argv[2]||20), OUT=process.argv[3]||'/tmp/claude-0/soak.json';
+const page='<!doctype html><html><head><meta charset=utf8></head><body>'+fs.readFileSync('/home/user/new/velocity-arena/web/index.html','utf8')+'</body></html>';
+const port=8400+Math.floor(Math.random()*90); const srv=http.createServer((q,r)=>{r.writeHead(200,{'content-type':'text/html'});r.end(page);}).listen(port);
+(async()=>{const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader','--enable-precise-memory-info','--js-flags=--expose-gc']});const c=await b.newContext({viewport:{width:320,height:180}});
+await c.route('https://cdn.jsdelivr.net/npm/three@0.147.0/**',r=>r.fulfill({status:200,contentType:'application/javascript',headers:{'access-control-allow-origin':'*'},body:fs.readFileSync(path.join(PKG,r.request().url().split('three@0.147.0/')[1]))}));
+await c.route('https://fonts.googleapis.com/**',r=>r.fulfill({status:200,contentType:'text/css',body:''}));
+await c.addInitScript("localStorage.clear(); localStorage.setItem('va_preset','medium'); localStorage.setItem('va_dynres','0');");
+const p=await c.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message)); p.on('console',m=>{if(m.type()==='error')errs.push(m.text().slice(0,200));});
+await p.goto(`http://localhost:${port}/`); await p.waitForFunction(()=>typeof loadDone!=='undefined'&&loadDone,null,{timeout:120000});
+await p.evaluate(()=>{ window.__soak={matches:0, goals:0, modes:[]}; const modes=['futbol','caos','buscador','gigante','lunar'];
+  const start=()=>{ const k=__soak.matches++; newGame('offline', 1+k%3, 1, true, VEH_IDS.slice(0,(1+k%3)*2).map((x,i)=>VEH_IDS[(i+k)%VEH_IDS.length])); game.myCar=0; setupMode(game.world, modes[k%5]); applyArena(MAP_IDS[k%MAP_IDS.length]); for(const c of game.world.cars) c.skill=0.75; game.myCar=-1; __soak.modes.push(modes[k%5]); hidePanel(); };
+  const o=onEvent; onEvent=function(e){ if(e.type==='goal') __soak.goals++; const r=o(e); if(e.type==='end') setTimeout(()=>{ endGame(); mainMenu(); setTimeout(start, 500); }, 3000); return r; };
+  window.__ft=[]; let last=performance.now(); const f=(n)=>{ __ft.push(n-last); last=n; requestAnimationFrame(f); }; requestAnimationFrame(f);
+  start(); });
+const samples=[]; const t0=Date.now();
+while(Date.now()-t0 < MIN*60000){ await p.waitForTimeout(60000);
+  const s=await p.evaluate(()=>{ const ft=__ft.splice(0); ft.sort((a,b)=>a-b); const avg=ft.reduce((a,b)=>a+b,0)/Math.max(1,ft.length); const low=ft.slice(Math.floor(ft.length*0.99)); let objs=0; scene.traverse(()=>objs++);
+    return { fps:+(1000/avg).toFixed(2), low1:+(1000/(low.reduce((a,b)=>a+b,0)/Math.max(1,low.length))).toFixed(2), heapMB:+(performance.memory.usedJSHeapSize/1048576).toFixed(1), geo:renderer.info.memory.geometries, tex:renderer.info.memory.textures, progs:renderer.info.programs.length, dom:document.getElementsByTagName('*').length, objs, matches:__soak.matches, goals:__soak.goals, phase:game?game.world.phase:'menu', particles:fxAdd.n+fxSmoke.n }; });
+  s.min=Math.round((Date.now()-t0)/60000); samples.push(s); console.log(JSON.stringify(s)); }
+await p.evaluate(()=>{ try{ gc(); }catch(e){} }); const fin=await p.evaluate(()=>+(performance.memory.usedJSHeapSize/1048576).toFixed(1));
+fs.writeFileSync(OUT, JSON.stringify({samples, heapAfterGC:fin, errors:errs.slice(0,10), modes:await p.evaluate(()=>__soak.modes)},null,1));
+console.log('HEAP_AFTER_GC', fin, 'ERRORS', JSON.stringify(errs.slice(0,6)));
+await b.close(); srv.close(); process.exit(0);})();
