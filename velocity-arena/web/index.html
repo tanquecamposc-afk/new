@@ -2102,8 +2102,10 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 /* ----------------------------------------------------------------- arena SDF */
 const GO = C.Re + 0.5;
-function sdRR(px, pz, hx, hz, r) { const qx = Math.abs(px) - hx + r, qz = Math.abs(pz) - hz + r; return Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - r; }
-function sdExt(d2, y, h, rr) { const wx = d2 + rr, wy = Math.abs(y - h / 2) - h / 2 + rr; return Math.hypot(Math.max(wx, 0), Math.max(wy, 0)) + Math.min(Math.max(wx, wy), 0) - rr; }
+// Arena distance field. Hot path (hundreds of calls per tick): Math.sqrt instead of Math.hypot, which V8
+// does not inline and which showed up as the top source of per-frame garbage in the allocation profile.
+function sdRR(px, pz, hx, hz, r) { const qx = Math.abs(px) - hx + r, qz = Math.abs(pz) - hz + r, ax = qx > 0 ? qx : 0, az = qz > 0 ? qz : 0; return Math.sqrt(ax * ax + az * az) + Math.min(Math.max(qx, qz), 0) - r; }
+function sdExt(d2, y, h, rr) { const wx = d2 + rr, wy = Math.abs(y - h / 2) - h / 2 + rr, ax = wx > 0 ? wx : 0, ay = wy > 0 ? wy : 0; return Math.sqrt(ax * ax + ay * ay) + Math.min(Math.max(wx, wy), 0) - rr; }
 function sdGoal(x, y, z, side) { const zn = C.L - GO, zf = C.L + C.GD, cz = side * (zn + zf) / 2, hz = (zf - zn) / 2; return sdExt(sdRR(x, z - cz, C.GW, hz, 0.25), y, C.GH, 0.25); }
 function dist(x, y, z) {
   let sd = sdExt(sdRR(x, z, C.W, C.L, C.Rc), y, C.H, C.Re);
@@ -2584,6 +2586,10 @@ function botControl(w, car, c) {
   if (w.phase !== "play") { zeroCtl(c); ai.man = null; ai.think = 0; return; }
   if (--ai.think <= 0) { ai.think = Math.round(lerp(26, 2, sk)); botDecide(w, car, c, sk, ai); }
   botManeuver(w, car, c, sk, ai);
+  // Unstick: on the ground, pushing the throttle and not moving for 0.8 s -> reverse with the opposite steer.
+  if (!ai.man && car.onGround && Math.abs(c.t) > 0.3 && car.vel.length() < 1.2) ai.stuckT = (ai.stuckT || 0) + DT; else ai.stuckT = 0;
+  if (ai.stuckT > 0.8) { ai.unstick = 0.75; ai.unS = -Math.sign(c.s || 1); ai.unT = -Math.sign(c.t || 1); ai.stuckT = 0; }
+  if (ai.unstick > 0) { ai.unstick -= DT; c.t = ai.unT; c.s = ai.unS; c.b = false; c.h = false; }
   c.u = botPower(w, car);
 }
 function botDecide(w, car, c, sk, ai) {
@@ -2598,6 +2604,9 @@ function botDecide(w, car, c, sk, ai) {
   if (sk > 0.35 && threat && !goalSideOk) target.set(clamp(b.pos.x * 0.3, -6, 6), 0, -C.L * s + s * 4);
   else { const d = car.pos.distanceTo(pred); target.copy(pred).addScaledVector(shot, d < 6 ? -b.r * 0.5 : -(b.r + clamp(d * 0.3, 0.4, 4))); target.x += ai.err; }
   target.x = clamp(target.x, -C.W + 2, C.W - 2); target.z = clamp(target.z, -C.L + 1, C.L - 1);
+  // Inside a goal, head for the mouth first: aiming straight at a target to the side pinned bots against
+  // the goal's side wall (measured: 20 cars stuck for 8 s or more in 10 simulated minutes).
+  if (Math.abs(car.pos.z) > C.L - 0.5 && Math.abs(target.x) > C.GW - 2.5) target.set(clamp(target.x, -(C.GW - 2.5), C.GW - 2.5), 0, Math.sign(car.pos.z) * (C.L - 4));
   _q.copy(car.q).invert(); l.copy(target).sub(car.pos).applyQuaternion(_q); const ang = Math.atan2(l.x, -l.z);
   c.s = clamp(ang * lerp(2.2, 3.4, sk), -1, 1); c.t = Math.abs(ang) > 2.6 && l.length() < 4 ? -1 : lerp(0.7, 1, sk); c.h = Math.abs(ang) > 1.7 && car.vel.length() > 6;
   if (Math.random() < 0.3) ai.boostOk = Math.random() < lerp(0.15, 1, sk);
@@ -2997,10 +3006,20 @@ let padY = false, padPower = false;
 /* ----------------------------------------------------------------- renderer */
 const stage = document.getElementById("stage");
 let renderer;
+// Dynamic resolution: if a match runs below ~50 FPS for a couple of seconds, the internal resolution steps
+// down (to 60 % at most) and goes back up when there is headroom. Quality settings (shadows, bloom, crowd,
+// effects) stay as chosen. Can be turned off in Ajustes.
+let dynScale = 1, dynOn = store.get("dynres", "1") === "1", dynAcc = 0, dynN = 0, dynT = 0;
+function setDynScale(k) { k = clamp(Math.round(k * 20) / 20, 0.6, 1); if (k === dynScale) return; dynScale = k; renderer.setPixelRatio(Math.min(devicePixelRatio, Q.pr) * dynScale); resize(); }
+function dynResTick(rawDt) {
+  if (!dynOn || !game || rawDt > 0.25) return; dynAcc += rawDt; dynN++; dynT += rawDt; if (dynT < 1.5) return;
+  const avg = dynAcc / dynN; dynAcc = 0; dynN = 0; dynT = 0;
+  if (avg > 1 / 50 && dynScale > 0.6) setDynScale(dynScale - 0.1); else if (avg < 1 / 70 && dynScale < 1) setDynScale(dynScale + 0.05);
+}
 function makeRenderer() {
   if (renderer) { renderer.dispose(); renderer.domElement.remove(); }
   renderer = new THREE.WebGLRenderer({ antialias: Q.aa, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, Q.pr));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, Q.pr) * dynScale);
   renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
   renderer.shadowMap.enabled = Q.shadows > 0; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   stage.appendChild(renderer.domElement); carEnv = null; resize();
@@ -3633,12 +3652,20 @@ VEH_IDS.forEach((id, i) => setTimeout(() => {
 }, 30 + i * 60));
 let loadDone = false;
 setTimeout(() => { if (!loadDone) { modelsLoaded = VEH_IDS.length; onModelLoaded(); } }, 20000);
+// Compile every shader during loading (including effect materials that only appear on goals), so no
+// program is compiled for the first time in the middle of a match.
+function warmShaders() {
+  try {
+    const tmp = [new THREE.Mesh(SHOCK_GEO, new THREE.MeshBasicMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }))];
+    for (const o of tmp) scene.add(o); renderer.compile(scene, camera); for (const o of tmp) { scene.remove(o); o.material.dispose(); }
+  } catch (e) { /* warming is an optimisation only */ }
+}
 function onModelLoaded() {
   if (loadDone) { rebuildCarVisuals(); return; }
   document.getElementById("loadbar").style.width = (modelsLoaded / VEH_IDS.length * 100) + "%";
   document.getElementById("loadtxt").textContent = "Cargando coches… " + modelsLoaded + "/" + VEH_IDS.length;
   if (modelErrors.length) document.getElementById("loadtxt").textContent = "No se pudieron cargar algunos coches: " + modelErrors.join(" · ");
-  if (modelsLoaded >= VEH_IDS.length) { loadDone = true; const l = document.getElementById("loading"); l.style.opacity = "0"; setTimeout(() => { l.hidden = true; }, 450); rebuildCarVisuals(); if (!panel.hidden && panel.dataset.view === "garage") garageMenu(); }
+  if (modelsLoaded >= VEH_IDS.length) { loadDone = true; const l = document.getElementById("loading"); l.style.opacity = "0"; setTimeout(() => { l.hidden = true; }, 450); rebuildCarVisuals(); warmShaders(); if (!panel.hidden && panel.dataset.view === "garage") garageMenu(); }
 }
 // Cosmetics: { finish, accent, rims, trail } item ids. Unknown or missing ids fall back to defaults.
 const COS_SLOTS = ["finish", "accent", "rims", "trail", "goal"];
@@ -3648,6 +3675,45 @@ function trailColors(cos, team) {
   const t = ITEM[cosOf(cos).trail]; const hot = new THREE.Color(t.hot);
   const cool = t.cool === "team" ? TEAM[team].clone() : t.cool === "rainbow" ? null : new THREE.Color(t.cool);
   return { hot, cool, rainbow: t.cool === "rainbow" };
+}
+// ---- merged wheels: one geometry per car (its own cosmetic colours baked in), one shared material.
+// Per-vertex colour + (roughness, metalness, glow) reproduce the six original materials in a single draw call.
+const wheelSrc = {};
+function wheelSource(veh) {
+  if (wheelSrc[veh]) return wheelSrc[veh]; const wheel = models[veh] && models[veh].getObjectByName("Wheel"); if (!wheel) return null;
+  const parts = []; wheel.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(wheel.matrixWorld).invert();
+  wheel.traverse((m) => { if (m.isMesh) parts.push({ name: m.material.name || "", geo: m.geometry, mtx: new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld) }); });
+  let nv = 0, ni = 0; for (const p of parts) { nv += p.geo.attributes.position.count; ni += p.geo.index ? p.geo.index.count : p.geo.attributes.position.count; }
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), part = new Uint8Array(nv), idx = new Uint32Array(ni); let vo = 0, io = 0; const v = V(), nm = new THREE.Matrix3();
+  const KIND = ["Tire", "Trim", "Rim", "Brake", "Accent", "LED"];
+  for (const p of parts) { const P = p.geo.attributes.position, N = p.geo.attributes.normal; nm.getNormalMatrix(p.mtx); const k = Math.max(0, KIND.findIndex((n) => p.name.startsWith(n)));
+    for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(p.mtx); pos.set([v.x, v.y, v.z], (vo + i) * 3); v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); nor.set([v.x, v.y, v.z], (vo + i) * 3); part[vo + i] = k; }
+    if (p.geo.index) for (let i = 0; i < p.geo.index.count; i++) idx[io++] = p.geo.index.getX(i) + vo; else for (let i = 0; i < P.count; i++) idx[io++] = i + vo;
+    vo += P.count; }
+  return (wheelSrc[veh] = { pos, nor, part, idx, nv });
+}
+const _wc = new THREE.Color();
+function wheelGeometry(veh, rimC, accC, teamC) {
+  const s = wheelSource(veh); if (!s) return null;
+  // [colour, roughness, metalness, glow] per part: tyre, trim/barrel, rim, brake disc, caliper, hub LED
+  const T = [["#17181b", 0.86, 0, 0], ["#141519", 0.5, 0.3, 0], [rimC, 0.28, 0.55, 0], ["#88888d", 0.35, 0.9, 0], [accC, 0.35, 0.5, 0], [teamC, 0.4, 0, 0.9]].map(([c, r, m, e]) => [(c && c.isColor ? _wc.copy(c) : _wc.set(c)).toArray(), r, m, e]);
+  const col = new Float32Array(s.nv * 3), rme = new Float32Array(s.nv * 3);
+  for (let i = 0; i < s.nv; i++) { const t = T[s.part[i]]; col.set(t[0], i * 3); rme[i * 3] = t[1]; rme[i * 3 + 1] = t[2]; rme[i * 3 + 2] = t[3]; }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(s.pos, 3)); g.setAttribute("normal", new THREE.BufferAttribute(s.nor, 3));
+  g.setAttribute("color", new THREE.BufferAttribute(col, 3)); g.setAttribute("aRME", new THREE.BufferAttribute(rme, 3)); g.setIndex(new THREE.BufferAttribute(s.idx, 1)); g.computeBoundingSphere(); return g;
+}
+let _wheelMat = null;
+function wheelMat() {
+  if (_wheelMat) return _wheelMat;
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, envMap: getCarEnv(), envMapIntensity: 1.4 });
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = "attribute vec3 aRME;\nvarying vec3 vRME;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvRME = aRME;");
+    sh.fragmentShader = "varying vec3 vRME;\n" + sh.fragmentShader
+      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = roughness * vRME.x;")
+      .replace("#include <metalnessmap_fragment>", "float metalnessFactor = metalness * vRME.y;")
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vRME.z;");
+  };
+  m.customProgramCacheKey = () => "wheelRME"; m.userData.shared = true; return (_wheelMat = m);
 }
 function makeCarVisual(veh, team, name, cosIn) {
   const v = VEH[veh] || VEH.velocity_x; const root = new THREE.Group(); const col = TEAM[team]; const cos = cosOf(cosIn);
@@ -3671,7 +3737,9 @@ function makeCarVisual(veh, team, name, cosIn) {
   if (src) {
     const body = src.getObjectByName("Body"), wheel = src.getObjectByName("Wheel");
     if (body) { const b = body.clone(); b.position.set(0, 0, 0); b.rotation.set(0, 0, 0); retint(b); root.add(b); }
-    for (let i = 0; i < 4; i++) { const w = new THREE.Group(); w.position.copy(v.wheels[i]); const spin = new THREE.Group(); w.add(spin); if (wheel) { const m = wheel.clone(); m.position.set(0, 0, 0); m.rotation.set(0, v.wheels[i].x < 0 ? Math.PI : 0, 0); retint(m, true); spin.add(m); } root.add(w); wheels.push(w); }
+    // One merged mesh per wheel (was 6 meshes: tyre, trim, rim, brake, caliper, LED): 4 draw calls per car instead of 24.
+    const wGeo = wheel ? wheelGeometry(veh, rim.c, acc.c, col) : null;
+    for (let i = 0; i < 4; i++) { const w = new THREE.Group(); w.position.copy(v.wheels[i]); const spin = new THREE.Group(); w.add(spin); if (wGeo) { const m = new THREE.Mesh(wGeo, wheelMat()); m.rotation.set(0, v.wheels[i].x < 0 ? Math.PI : 0, 0); m.castShadow = true; spin.add(m); } root.add(w); wheels.push(w); }
   } else {
     const body = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.3, 1.2), paint); body.position.set(0, 0.2, -0.13); body.castShadow = true; root.add(body);
     for (let i = 0; i < 4; i++) { const w = new THREE.Group(); w.position.copy(v.wheels[i]); const spin = new THREE.Group(); const t = new THREE.Mesh(new THREE.CylinderGeometry(v.R, v.R, 0.16, 20), new THREE.MeshStandardMaterial({ color: "#111" })); t.rotation.z = Math.PI / 2; spin.add(t); w.add(spin); root.add(w); wheels.push(w); }
@@ -3700,7 +3768,7 @@ function disposeVisual(v) {
   scene.remove(v.root); scene.remove(v.blob);
   for (const o of [v.root, v.blob]) o.traverse((x) => {
     if (x.geometry && !sharedRes.has(x.geometry)) x.geometry.dispose();
-    for (const m of [].concat(x.material || [])) { if (sharedRes.has(m)) continue; if (x.isSprite && m.map) m.map.dispose(); m.dispose(); }
+    for (const m of [].concat(x.material || [])) { if (sharedRes.has(m) || (m.userData && m.userData.shared)) continue; if (x.isSprite && m.map) m.map.dispose(); m.dispose(); }
   });
 }
 function rebuildCarVisuals() {
@@ -3736,7 +3804,7 @@ function hostAssign() {
     if (p.sameTab || !p.presence || p.presence.role !== "player") continue;
     const prev = game.roster[p.peer]; let car = prev ? prev.car : -1;
     if (car < 0 || used.has(car)) { const pref = p.presence.team === 1 ? 1 : 0; car = w.cars.findIndex((c) => !used.has(c.id) && c.team === pref); if (car < 0) car = w.cars.findIndex((c) => !used.has(c.id)); }
-    if (car >= 0) { used.add(car); const veh = VEH[p.presence.veh] ? p.presence.veh : "velocity_x"; roster[p.peer] = { car, name: String(p.presence.name || "Jugador").slice(0, 16), veh, ack: prev ? prev.ack : 0 }; if (w.cars[car].veh !== veh) { w.cars[car].setVehicle(veh); changed = true; }
+    if (car >= 0) { used.add(car); const veh = VEH[p.presence.veh] ? p.presence.veh : "velocity_x"; roster[p.peer] = { car, name: String(p.presence.name || "Jugador").slice(0, 16), veh, ack: prev ? prev.ack : 0, q: prev && prev.q ? prev.q : [], lastQ: prev ? prev.lastQ || 0 : 0 }; if (w.cars[car].veh !== veh) { w.cars[car].setVehicle(veh); changed = true; }
       const cs = Array.isArray(p.presence.cs) ? p.presence.cs : []; const cos = cosOf({ finish: cs[0], accent: cs[1], rims: cs[2], trail: cs[3], goal: cs[4] }); if (JSON.stringify(cos) !== JSON.stringify(w.cars[car].cos || null)) { w.cars[car].cos = cos; changed = true; } }
   }
   if (Object.keys(roster).join() !== Object.keys(game.roster).join()) changed = true;
@@ -3747,7 +3815,19 @@ function hostAssign() {
 }
 function hostApplyInputs() {
   const peers = room ? room.peers() : []; const byPeer = {}; for (const p of peers) byPeer[p.peer] = p;
-  for (const [peer, r] of Object.entries(game.roster)) { const p = byPeer[peer]; const car = game.world.cars[r.car]; if (p && p.presence && p.presence.in) { unpackCtl(p.presence.in, car.ctl); r.ack = p.presence.seq | 0; } else zeroCtl(car.ctl); }
+  // Input buffer: guests send their last numbered inputs; the host applies exactly one per tick, in order,
+  // and acknowledges the one it applied. Applying "the latest input" every tick made the host simulate a
+  // guest's car for a different number of ticks than the guest predicted (big corrections under jitter).
+  for (const [peer, r] of Object.entries(game.roster)) {
+    const p = byPeer[peer]; const car = game.world.cars[r.car]; const pr = p && p.presence;
+    if (!pr || !pr.in) { zeroCtl(car.ctl); continue; }
+    const q = r.q || (r.q = []); let last = r.lastQ || 0;
+    if ((pr.seq | 0) < last - 240) { q.length = 0; last = 0; }   // the guest restarted its numbering (rejoined)
+    if (Array.isArray(pr.ins)) { for (const e of pr.ins) if (Array.isArray(e) && (e[0] | 0) > last) { q.push(e); last = e[0] | 0; } }
+    else if ((pr.seq | 0) > last) { q.push([pr.seq | 0, ...pr.in]); last = pr.seq | 0; }
+    r.lastQ = last; if (q.length > 24) q.splice(0, q.length - 12);   // host fell behind: catch up instead of lagging forever
+    const e = q.shift(); if (e) { unpackCtl(e.slice(1), car.ctl); r.ack = e[0] | 0; }   // starved: keep the previous input
+  }
 }
 function packState() {
   const w = game.world, b = w.ball, f = (n) => Math.round(n * 1000) / 1000;
@@ -3759,7 +3839,7 @@ function packState() {
     md: w.mode || "futbol", mp: currentMap, pu: w.cars.map((c) => (c.pu ? PU_IDS.indexOf(c.pu) + 1 : 0)),
     sc: w.score, l: Math.round(w.left * 10) / 10, ot: w.ot ? 1 : 0, ox: Math.round(w.otT || 0), stt: (game.stats || []).flatMap((x) => [x.sc, x.g, x.a, x.sv, x.sh]), ph: w.phase, pt: Math.round(w.phaseT * 10) / 10,
     pd: w.pads.map((p) => (p.timer > 0 ? 0 : 1)).join(""), ro, n: game.names, vh: w.cars.map((c) => VEH_IDS.indexOf(c.veh)), cs: w.cars.map((c) => (c.cos ? COS_SLOTS.map((k) => c.cos[k]) : 0)), ts: game.teamSize,
-    mid: game.mid, ev: game.evLog || [] };
+    mid: game.mid, ev: game.evLog || [], cr: w.phase === "play" && w.lastTouch >= 0 && !w.unlimited ? 1 : 0 };
 }
 function applyCarState(c, a) {
   c.pos.set(a[0], a[1], a[2]); c.q.set(a[3], a[4], a[5], a[6]).normalize(); c.vel.set(a[7], a[8], a[9]); c.w.set(a[10], a[11], a[12]); c.boost = a[13];
@@ -3783,6 +3863,7 @@ function clientOnState(st) {
   if (st.mp && st.mp !== currentMap && ARENAS[st.mp]) applyArena(st.mp);
   if (Array.isArray(st.pu)) game.world.cars.forEach((c, i) => { c.pu = PU_IDS[(st.pu[i] | 0) - 1] || null; });
   const W2 = game.world; W2.score = st.sc; W2.left = st.l; W2.ot = !!st.ot; W2.otT = +st.ox || 0; W2.phase = st.ph; W2.phaseT = st.pt;
+  game.clk = { l: +st.l || 0, ox: +st.ox || 0, run: !!st.cr, at: performance.now() };   // the guest's clock runs on locally between states
   if (Array.isArray(st.stt) && st.stt.length === W2.cars.length * 5) {
     const ns = newStats(W2.cars.length); ns.forEach((x, i) => { [x.sc, x.g, x.a, x.sv, x.sh] = st.stt.slice(i * 5, i * 5 + 5).map((v) => +v || 0); });
     const me = game.myCar, old = game.stats && game.stats[me], nw = ns[me];
@@ -3823,7 +3904,7 @@ const _r = { p: V(), q: new THREE.Quaternion(), f: V(), t: V(), w: V(), d: V(), 
 function frame(now) {
   requestAnimationFrame(frame);
   const rawDt = (now - last) / 1000; const dt = Math.min(0.1, rawDt); last = now;
-  frameTimes.push(rawDt * 1000); if (frameTimes.length > 300) frameTimes.shift();
+  frameTimes.push(rawDt * 1000); if (frameTimes.length > 300) frameTimes.shift(); dynResTick(rawDt);
   if (game) {
     acc += dt; let steps = 0; const p0 = performance.now();
     while (acc >= DT && steps < 24) { simTick(); acc -= DT; steps++; }
@@ -3831,7 +3912,8 @@ function frame(now) {
     if (steps) physMs = (performance.now() - p0) / steps;
     if (game.mode === "host") { pubT += dt; if (pubT >= 1 / 30) { pubT = 0; room.presence({ role: "host", name: myName, st: packState() }).catch(() => {}); } }
     // Guest input: at most 60 messages/s, but immediately when the input changes (it used to send every frame).
-    if (game.mode === "client") { cliT += dt; const pk = packCtl(ctlLocal), pks = pk.join(); if (cliT >= 1 / 60 || pks !== cliLast) { cliT = 0; cliLast = pks; room.presence({ role: "player", name: myName, team: game.wantTeam, veh: myVeh, cs: COS_SLOTS.map((k) => profile.eq[k]), in: pk, seq: game.seq }).catch(() => {}); } }
+    if (game.mode === "client") { cliT += dt; const pk = packCtl(ctlLocal), pks = pk.join(); if (cliT >= 1 / 60 || pks !== cliLast) { cliT = 0; cliLast = pks; const ins = []; for (let q = Math.max(1, game.seq - 7); q <= game.seq; q++) if (game.hist[q]) ins.push([q, ...packCtl(game.hist[q])]);
+      room.presence({ role: "player", name: myName, team: game.wantTeam, veh: myVeh, cs: COS_SLOTS.map((k) => profile.eq[k]), in: pk, seq: game.seq, ins }).catch(() => {}); } }
     setMenuLook(false); render(dt, now, game.mode === "client" ? 1 : acc / DT);
   } else menuScene(dt, now);
   drawLed(now / 1000);
@@ -4041,6 +4123,7 @@ function render(dt, now, alpha) {
   updateCamera(dt, bp);
   // HUD
   // HUD: write to the DOM only when a value changes (writing every frame forced style/layout work each frame).
+  if (game.mode === "client" && game.clk && game.clk.run) { const el = Math.min(1, (performance.now() - game.clk.at) / 1000); if (w.ot) w.otT = game.clk.ox + el; else w.left = Math.max(0, game.clk.l - el); }
   hudText("s0", w.score[0]); hudText("s1", w.score[1]); hudText("clock", clockText(w, !!game.freeplay));
   hudHide("camind", !ballCam);
   ballMesh.scale.setScalar(w.ball.r / C.ballR);
@@ -4090,7 +4173,7 @@ function boardTable() {
   return h("div", { class: "sbwrap" }, [tb]);
 }
 let boardT = 0;
-function updateBoard(dt) { const el = document.getElementById("board"); const show = !!game && keys.has("Tab") && !game.replay; el.hidden = !show; if (!show) return; boardT -= dt; if (boardT > 0) return; boardT = 0.25;
+function updateBoard(dt) { const el = hudEl("board"); const show = !!game && keys.has("Tab") && !game.replay; hudHide("board", !show); if (!show) return; boardT -= dt; if (boardT > 0) return; boardT = 0.25;
   const w = game.world; el.replaceChildren(h("div", { class: "kicker", text: "Marcador · " + w.score[0] + " – " + w.score[1] }), boardTable()); }
 // ---- goal replay: what was on screen is recorded at 30 Hz and played back after each goal
 const REC_HZ = 30;
@@ -4566,8 +4649,9 @@ function settingsMenu() {
   const nodes = [h("div", { class: "kicker", text: "Ajustes" }), h("h2", { text: "Gráficos y controles" })];
   if (!game) nodes.push(nameField(), btn("Controles", ctlScheme === "custom" ? "Personalizado" : SCHEMES[ctlScheme].label, controlsMenu));
   const row = h("div", { class: "list" });
-  for (const [id, p] of Object.entries(PRESETS)) row.append(btn(p.label, id === "competitive" ? "Máxima fluidez" : id === "ultra" ? "Máxima calidad" : "", () => { const needAA = PRESETS[id].aa !== Q.aa; presetId = id; Q = PRESETS[id]; store.set("preset", id); if (needAA) { makeRenderer(); rebuildCarVisuals(); } else { renderer.setPixelRatio(Math.min(devicePixelRatio, Q.pr)); resize(); } applyQuality(); settingsMenu(); }));
+  for (const [id, p] of Object.entries(PRESETS)) row.append(btn(p.label, id === "competitive" ? "Máxima fluidez" : id === "ultra" ? "Máxima calidad" : "", () => { const needAA = PRESETS[id].aa !== Q.aa; presetId = id; Q = PRESETS[id]; store.set("preset", id); if (needAA) { makeRenderer(); rebuildCarVisuals(); } else { renderer.setPixelRatio(Math.min(devicePixelRatio, Q.pr) * dynScale); resize(); } applyQuality(); settingsMenu(); }));
   [...row.children].forEach((b, i) => { if (Object.keys(PRESETS)[i] === presetId) b.classList.add("on"); });
+  const dynB = btn("Resolución dinámica: " + (dynOn ? "sí" : "no"), "Baja la resolución interna si el equipo no llega a 50 FPS; la calidad elegida se mantiene", () => { dynOn = !dynOn; store.set("dynres", dynOn ? "1" : "0"); if (!dynOn) setDynScale(1); settingsMenu(); }); if (dynOn) dynB.classList.add("on");
   const cam = h("div", { class: "camset" });
   for (const [k, [lo, hi, st, lbl]] of Object.entries(CAM_RANGE)) {
     const out = h("output", { text: String(CAM[k]) }); const r = h("input", { type: "range", id: "cam_" + k, min: String(lo), max: String(hi), step: String(st), value: String(CAM[k]) });
@@ -4575,7 +4659,7 @@ function settingsMenu() {
     cam.append(h("label", { for: "cam_" + k, text: lbl }), r, out);
   }
   nodes.push(h("h3", { text: "Cámara" }), cam, btn("Cámara por defecto", "FOV 110 · distancia 270 · altura 100 · ángulo −4", () => { CAM = { ...CAM_DEF }; store.set("cam", JSON.stringify(CAM)); settingsMenu(); }), h("h3", { text: "Calidad y ambiente" }));
-  nodes.push(row, sel("lt", "Ambiente", [["night", "Noche"], ["day", "Día"], ["sunset", "Atardecer"]], lighting, (v) => { lighting = v; store.set("light", v); applyLighting(); }),
+  nodes.push(row, dynB, sel("lt", "Ambiente", [["night", "Noche"], ["day", "Día"], ["sunset", "Atardecer"]], lighting, (v) => { lighting = v; store.set("light", v); applyLighting(); }),
     btn("Medidor de rendimiento: " + (showPerf ? "sí" : "no"), "F3", () => { showPerf = !showPerf; store.set("perf", showPerf ? "1" : "0"); document.getElementById("perf").hidden = !showPerf; settingsMenu(); }),
     btn("Cámara: " + (ballCam ? "balón" : "coche"), bindText("ballcam"), () => { ballCam = !ballCam; settingsMenu(); }),
     btn("Volver", "", () => (game ? menuInGame() : mainMenu()), true));
