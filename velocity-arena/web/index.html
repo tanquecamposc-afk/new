@@ -424,6 +424,12 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .prof { gap: 10px; }
 .prof .lvlbadge { min-width: 104px; }
 @media (max-width: 1500px) { .prof .rank { display: none; } }
+@media (min-width: 861px) and (max-width: 1440px) {
+  #topbar { gap: 14px; } #topbar .logo { font-size: 20px; }
+  .navtab { font-size: 15px; padding: 0 8px; letter-spacing: 0.04em; }
+  .prof .lvlbadge { min-width: 0; } .lvlbadge small, .lvlbadge .bar { display: none; }
+}
+@media (min-width: 861px) and (max-width: 1080px) { #topbar .logo span { display: none; } .navtab { font-size: 14px; padding: 0 6px; } }
 .art-pack .art.mini { width: auto; }
 .panel > * { flex-shrink: 0; }
 .hubs > .hub { min-width: 0; }
@@ -5466,7 +5472,7 @@ function progBar(label, info, x0, x1, delay) {
 }
 let resSkip = false;
 function resultsMenu() {
-  const r = game.lastReward; if (!r) return; game.lastReward = null; resSkip = false;
+  const r = game.lastReward; if (!r) return; game.lastReward = null; resSkip = false; bannerT = Math.min(bannerT, 0.01);   // the end-of-match banner would sit behind the panel
   const title = { win: "¡Victoria!", draw: "Empate", loss: "Derrota" }[r.result];
   const stats = h("div", { class: "rstats" }); for (const [lbl, v] of [["Puntos", r.me.sc], ["Goles", r.me.g], ["Asistencias", r.me.a], ["Paradas", r.me.sv], ["Tiros", r.me.sh]]) stats.append(h("div", {}, [h("b", { text: String(v) }), h("small", { text: lbl })]));
   const bd = h("div", { class: "xpbd" }); for (const [lbl, n] of r.bd) bd.append(h("div", {}, [h("span", { text: lbl }), h("b", { text: "+" + fmt(n) + " XP" })]));
