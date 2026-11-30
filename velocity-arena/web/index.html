@@ -76,6 +76,20 @@ button, input, select { font: inherit; color: inherit; }
 }
 body.menu .panel { top: calc(var(--bar-h) + env(safe-area-inset-top, 0px) + 18px); max-height: calc(100% - var(--bar-h) - 36px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
 body.menu .panel > .wallet { display: none; }
+#hero { position: fixed; right: 44px; bottom: 40px; z-index: 4; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; pointer-events: none; text-align: right; }
+#hero small { font-family: var(--title); font-size: 13px; font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase; color: var(--accent-hi); }
+#hero b { font-family: var(--display); font-size: 64px; font-weight: 800; font-style: italic; letter-spacing: 0.02em; line-height: 0.95; text-transform: uppercase; color: #fff; text-shadow: 0 4px 30px rgba(0, 0, 0, 0.6); }
+#hero span { font-size: 13px; color: var(--dim); letter-spacing: 0.06em; }
+#hero::before { content: ""; width: 120px; height: 3px; background: linear-gradient(90deg, transparent, var(--accent)); margin-bottom: 8px; }
+body:not(.menu) #hero { display: none; }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes heroIn { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+.panel > * { animation: rise 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.panel > *:nth-child(2) { animation-delay: 0.03s; } .panel > *:nth-child(3) { animation-delay: 0.06s; } .panel > *:nth-child(4) { animation-delay: 0.09s; } .panel > *:nth-child(5) { animation-delay: 0.12s; } .panel > *:nth-child(n+6) { animation-delay: 0.15s; }
+#hero:not([hidden]) { animation: heroIn 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@media (prefers-reduced-motion: reduce) { .panel > *, #hero { animation: none !important; } }
+body.menu::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 1; background: radial-gradient(120% 90% at 68% 55%, transparent 45%, rgba(3, 5, 10, 0.55) 100%), linear-gradient(90deg, rgba(3, 5, 10, 0.55), transparent 42%); }
+@media (max-width: 700px) { #hero { display: none !important; } }
 .brand { font-family: var(--title); font-weight: 800; font-size: clamp(34px, 6vw, 46px); letter-spacing: 0.03em; text-transform: uppercase; line-height: 0.95; }
 .brand span { color: var(--accent-hi); }
 .tag { font-family: var(--title); font-weight: 600; font-size: 13px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--dim); }
@@ -390,6 +404,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
   <div class="tbtn" id="tSlide" style="right:calc(max(16px, env(safe-area-inset-right, 0px)) + 40px);bottom:calc(env(safe-area-inset-bottom, 0px) + 120px)">DERRAPE</div>
 </div>
 <header id="topbar" hidden></header>
+<div id="hero" hidden></div>
 <div class="panel" id="panel" hidden></div>
 
 <!-- MODELS:BEGIN -->
@@ -3035,7 +3050,7 @@ function resize() { if (!renderer) return; const w = innerWidth, h = innerHeight
 addEventListener("resize", resize);
 makeRenderer();
 
-function canvasTex(w, h, draw, repeat) { const cv = document.createElement("canvas"); cv.width = w; cv.height = h; draw(cv.getContext("2d"), w, h); const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; t.anisotropy = 8; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
+function canvasTex(w, h, draw, repeat) { const cv = document.createElement("canvas"); cv.width = w; cv.height = h; draw(cv.getContext("2d"), w, h); const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; t.anisotropy = renderer ? Math.min(16, renderer.capabilities.getMaxAnisotropy()) : 8; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
 function noiseNormal(size, strength, scale) {
   const cv = document.createElement("canvas"); cv.width = cv.height = size; const g = cv.getContext("2d"); const img = g.createImageData(size, size);
   const hgt = new Float32Array(size * size); for (let i = 0; i < hgt.length; i++) hgt[i] = Math.random();
@@ -3404,7 +3419,8 @@ function applyArena(id) {
   const w = ensureWeather(); w.visible = !!A.weather && Q.particles > 0.3; if (A.weather) { w.material.color.set(A.weather === "snow" ? "#ffffff" : A.weather === "bubbles" ? "#bff6ff" : "#ffcf9a"); w.material.size = A.weather === "dust" ? 0.18 : A.weather === "bubbles" ? 0.3 : 0.4; w.material.opacity = A.weather === "dust" ? 0.5 : 0.85; }
   applyLighting();
 }
-function applyLighting() {
+function applyLighting() { applyLighting0(); if (menuOn) menuLook(); }
+function applyLighting0() {
   const A = ARENAS[currentMap] || ARENAS.centro;
   if (A.sky) {
     const u = arena.sky.material.uniforms; u.top.value.set(A.sky[0]); u.mid.value.set(A.sky[1]); u.bot.value.set(A.sky[2]); scene.fog = new THREE.Fog(A.fog[0], A.fog[1], A.fog[2]);
@@ -3611,7 +3627,7 @@ function makeCarVisual(veh, team, name, cosIn) {
   // Rocket flame: layered additive cones.
   const flame = new THREE.Group(); const nozzleZ = v.hb.z + v.hbo.z + 0.12;
   const tc = trailColors(cos, team); const outer = tc.rainbow ? new THREE.Color("#ff4fd8") : (tc.cool || col).clone().lerp(new THREE.Color("#ff7a1a"), cos.trail === "trail_flame" ? 0.85 : 0);
-  for (const [len, rad, colr, op] of [[0.9, 0.11, outer, 0.4], [0.5, 0.065, tc.hot, 0.6]]) { const m = new THREE.Mesh(new THREE.ConeGeometry(rad, len, 14, 1, true), new THREE.MeshBasicMaterial({ color: colr, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); m.rotation.x = Math.PI / 2; m.position.z = len / 2; flame.add(m); }
+  for (const [len, rad, colr, op] of [[1.05, 0.12, outer, 0.38], [0.6, 0.07, tc.hot, 0.6], [0.28, 0.04, new THREE.Color(2.2, 2.1, 2), 0.95]]) { const m = new THREE.Mesh(new THREE.ConeGeometry(rad, len, 14, 1, true), new THREE.MeshBasicMaterial({ color: colr, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); m.rotation.x = Math.PI / 2; m.position.z = len / 2; flame.add(m); }
   flame.position.set(0, v.hbo.y - 0.0, nozzleZ); flame.visible = false; root.add(flame);
   const blob = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.9), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false })); blob.rotation.x = -Math.PI / 2; scene.add(blob);
   const label = makeLabel(name, col); label.position.set(0, 1.25, 0); root.add(label);
@@ -3741,7 +3757,7 @@ function frame(now) {
     if (steps) physMs = (performance.now() - p0) / steps;
     if (game.mode === "host") { pubT += dt; if (pubT >= 1 / 30) { pubT = 0; room.presence({ role: "host", name: myName, st: packState() }).catch(() => {}); } }
     if (game.mode === "client") room.presence({ role: "player", name: myName, team: game.wantTeam, veh: myVeh, cs: COS_SLOTS.map((k) => profile.eq[k]), in: packCtl(ctlLocal), seq: game.seq }).catch(() => {});
-    render(dt, now, game.mode === "client" ? 1 : acc / DT);
+    setMenuLook(false); render(dt, now, game.mode === "client" ? 1 : acc / DT);
   } else menuScene(dt, now);
   ledT += dt; if (ledT > 1 / 15) { ledT = 0; drawLed(now / 1000); }
   const ex = game && game.excite > 0 ? Math.min(1, game.excite / 2) : 0; arena.crowdU.time.value = now / 1000; arena.crowdU.excite.value += (ex - arena.crowdU.excite.value) * Math.min(1, dt * 4);
@@ -4082,7 +4098,39 @@ function updateCamera(dt, bp) {
   const hf = CAM.fov + (me.supersonic ? 9 : me.boosting ? 4 : 0); const vf = 2 * Math.atan(Math.tan(hf * Math.PI / 360) / Math.max(0.5, camera.aspect)) * 180 / Math.PI;
   camera.fov += (vf - camera.fov) * clamp(dt * 3, 0, 1); camera.updateProjectionMatrix();
 }
+// ---- showroom: lit stage, dark studio fog and a hero plate for the selected car (menus only)
+let showStage = null, menuOn = false;
+function ensureStage() {
+  if (showStage) return showStage; showStage = new THREE.Group(); showStage.visible = false; scene.add(showStage);
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(3.1, 3.25, 0.1, 96), new THREE.MeshStandardMaterial({ color: "#06080c", metalness: 0.2, roughness: 0.55, envMap: getCarEnv(), envMapIntensity: 0.3 }));
+  disc.position.set(0, 0.05, 6); disc.receiveShadow = true; showStage.add(disc);
+  const ringMat = new THREE.MeshStandardMaterial({ color: "#3b8dff", emissive: "#3b8dff", emissiveIntensity: 1.6, toneMapped: false });
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(3.18, 0.03, 8, 160), ringMat); ring.rotation.x = Math.PI / 2; ring.position.set(0, 0.1, 6); showStage.add(ring);
+  const ring2 = new THREE.Mesh(new THREE.RingGeometry(2.35, 2.38, 128), new THREE.MeshBasicMaterial({ color: "#7fb4ff", transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  ring2.rotation.x = -Math.PI / 2; ring2.position.set(0, 0.105, 6); showStage.add(ring2);
+  // Glow under the car, like a lit turntable.
+  const cv = document.createElement("canvas"); cv.width = cv.height = 128; const g = cv.getContext("2d"); const gr = g.createRadialGradient(64, 64, 4, 64, 64, 64); gr.addColorStop(0, "rgba(70,130,255,0.16)"); gr.addColorStop(1, "rgba(90,150,255,0)"); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(6.2, 6.2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); glow.rotation.x = -Math.PI / 2; glow.position.set(0, 0.104, 6); showStage.add(glow);
+  const key = new THREE.SpotLight("#fff1e0", 2.2, 30, 0.38, 0.7, 1.2); key.position.set(-5, 7, 11); key.target.position.set(0, 0.4, 6); showStage.add(key, key.target);
+  const rim = new THREE.SpotLight("#5aa0ff", 4.5, 30, 0.6, 0.7, 1.2); rim.position.set(4, 4, -1); rim.target.position.set(0, 0.5, 6); showStage.add(rim, rim.target);
+  const fill = new THREE.PointLight("#ff8a3d", 1.2, 9, 1.5); fill.position.set(3.5, 1, 9); showStage.add(fill);
+  showStage.userData = { ringMat, ring2 }; return showStage;
+}
+function menuLook() {   // dark studio ambience around the showStage
+  const u = arena.sky.material.uniforms; u.top.value.set("#03050b"); u.mid.value.set("#0a1222"); u.bot.value.set("#04060b");
+  scene.fog = new THREE.Fog("#05080f", 3, 13); arena.stars.visible = true; for (const bm of arena.beams) bm.visible = false;
+  arena.sun.intensity = 0.35; arena.hemi.intensity = 0.3; for (const sp of arena.spots) sp.intensity = 0.15; renderer.toneMappingExposure = 1.1;
+}
+function setMenuLook(on) {
+  if (on === menuOn) return; menuOn = on; ensureStage().visible = on; document.getElementById("hero").hidden = !on;
+  for (const o of arena.padOrbs) o.visible = !on; if (on) menuLook(); else applyLighting();
+}
+function updateHero() {
+  const el = document.getElementById("hero"); if (!el) return; const it = ITEM[profile.eq.car], v = VEH[it.ref] || VEH.velocity_x, fin = ITEM[profile.eq.finish], rim = ITEM[profile.eq.rims];
+  el.replaceChildren(h("small", { text: "Tu coche · " + v.family }), h("b", { text: it.name }), h("span", { text: fin.name + " · Llantas " + rim.name }));
+}
 function menuScene(dt, now) {
+  setMenuLook(true); if (showStage) { showStage.userData.ringMat.emissiveIntensity = 1.4 + Math.sin(now / 700) * 0.35; showStage.userData.ring2.rotation.z = now / 4000; }
   const t = now / 1000; if (showcase) { showcase.root.position.set(0, 0.17, 6); showcase.root.rotation.y = t * 0.35; showcase.blob.position.set(0, 0.02, 6); showcase.flame.visible = !!showcase.previewTrail;
     if (showcase.previewTrail && Q.particles > 0) { const tr = showcase.trail, fw = _fx[0].set(0, 0, -1).applyQuaternion(showcase.root.quaternion), p0 = _fx[2].copy(showcase.root.position).addScaledVector(fw, -showcase.nozzleZ - 0.1); p0.y += 0.2;
       for (let k = 0; k < 2; k++) { const tc = tr.rainbow ? _rainbow.setHSL((now / 900 + Math.random() * 0.15) % 1, 1, 0.55) : (tr.cool || TEAM[0]); const hot = Math.random() < 0.5, c = hot ? tr.hot : tc; const sp = rnd(1.5, 3);
@@ -4116,7 +4164,7 @@ const NAV = [["jugar", "Jugar", () => mainMenu()], ["comp", "Competitivo", () =>
 const VIEW_TAB = { main: "jugar", friends: "jugar", solo: "jugar", create: "jugar", join: "jugar", ranked: "comp", searching: "comp", garage: "garaje", shop: "tienda", shopdetail: "tienda", pass: "pase", spin: "pase", settings: "ajustes", controls: "ajustes" };
 function renderTopbar() {
   const tb = document.getElementById("topbar"); const inMenu = !game;
-  document.body.classList.toggle("menu", inMenu); tb.hidden = !inMenu; if (!inMenu) return;
+  document.body.classList.toggle("menu", inMenu); tb.hidden = !inMenu; if (!inMenu) return; updateHero();
   const cur = VIEW_TAB[panel.dataset.view] || "jugar"; const nav = h("nav", { class: "nav", "aria-label": "Secciones" });
   for (const [id, lbl, go] of NAV) {
     const b = h("button", { class: "navtab" + (id === cur ? " on" : ""), type: "button", onclick: go }, [lbl]);
