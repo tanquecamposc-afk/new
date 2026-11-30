@@ -3906,7 +3906,9 @@ function frame(now) {
   const rawDt = (now - last) / 1000; const dt = Math.min(0.1, rawDt); last = now;
   frameTimes.push(rawDt * 1000); if (frameTimes.length > 300) frameTimes.shift(); dynResTick(rawDt);
   if (game) {
-    acc += dt; let steps = 0; const p0 = performance.now();
+    // Local matches (not ranked, not online) pause while the in-game menu is open.
+    game.paused = game.mode === "offline" && !game.ranked && !panel.hidden && game.world.phase !== "end";
+    if (game.paused) acc = 0; else acc += dt; let steps = 0; const p0 = performance.now();
     while (acc >= DT && steps < 24) { simTick(); acc -= DT; steps++; }
     if (steps >= 24) acc = 0;
     if (steps) physMs = (performance.now() - p0) / steps;
@@ -4099,7 +4101,7 @@ function render(dt, now, alpha) {
   } else if (w.phase === "count") { const n = Math.ceil(w.phaseT); if (n !== lastCount && n > 0) { lastCount = n; showBanner(String(n), w.ot ? "Prórroga" : "Saque", 0.9); beep(880, 0.12); } }
   else lastCount = -1;
   for (const o of game.offsets) o.multiplyScalar(Math.exp(-12 * dt));
-  if (w.phase === "play" && game.myCar >= 0) game.playT = (game.playT || 0) + dt;
+  if (w.phase === "play" && game.myCar >= 0 && !game.paused) game.playT = (game.playT || 0) + dt;
   game.excite = Math.max(0, (game.excite || 0) - dt);
   // Cars: interpolate between the previous and current physics tick.
   for (let i = 0; i < carVis.length && i < w.cars.length; i++) {
@@ -4689,7 +4691,7 @@ function joinMenu(prefill) {
   i.focus();
 }
 function menuInGame() {
-  const nodes = [h("h2", { text: game.mode === "offline" ? "Partida local" : "Sala " + game.code })];
+  const nodes = [h("h2", { text: game.mode === "offline" ? (game.ranked ? "Clasificatoria" : "Partida en pausa") : "Sala " + game.code })];
   if (game.mode === "host") nodes.push(h("div", { class: "code", text: game.code }), h("p", { class: "note", text: "Pasa este código a tus amigos. Al entrar, ocupan el lugar de un bot." }), copyBtn(game.code));
   nodes.push(teamsView());
   if (game.ranked) nodes.push(h("p", { class: "note", text: "Clasificatoria " + QUEUES[game.ranked.queue].label + " · si sales ahora cuenta como derrota." }));
