@@ -3577,8 +3577,10 @@ function makeCarVisual(veh, team, name, cosIn) {
   const rimMat = new THREE.MeshStandardMaterial({ color: rim.c, metalness: 0.9, roughness: 0.22, emissive: rim.glow ? rim.c : "#000000", emissiveIntensity: rim.glow ? 1.6 : 0 });
   const led = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 2.6, toneMapped: false });
   const glowMat = new THREE.MeshBasicMaterial({ color: "#ffb35a", toneMapped: false });
-  const env = getCarEnv(); paint.envMap = env; paint.envMapIntensity = fin.metalness > 0.9 ? 1.6 : 1.2; accent.envMap = env; rimMat.envMap = env;
-  const retint = (o) => o.traverse((m) => { if (!m.isMesh) return; const n = m.material.name || ""; if (n.startsWith("Paint")) m.material = paint; else if (n.startsWith("Accent")) m.material = accent; else if (n.startsWith("Rim")) m.material = rimMat; else if (n.startsWith("LED")) m.material = led; else if (n.startsWith("Glow")) { m.material = glowMat; } else if (m.material.isMeshStandardMaterial && !m.material.envMap) { m.material.envMap = env; m.material.needsUpdate = true; } m.castShadow = true; m.receiveShadow = false; });
+  // Tinted glass: depth-writing and front-face only, so it never sorts wrongly against itself while the car rotates.
+  const glass = new THREE.MeshPhysicalMaterial({ color: "#0a111c", metalness: 0.1, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.03, transparent: true, opacity: 0.93, depthWrite: true, side: THREE.FrontSide });
+  const env = getCarEnv(); paint.envMap = env; glass.envMap = env; glass.envMapIntensity = 1.8; paint.envMapIntensity = fin.metalness > 0.9 ? 1.6 : 1.2; accent.envMap = env; rimMat.envMap = env;
+  const retint = (o) => o.traverse((m) => { if (!m.isMesh) return; const n = m.material.name || ""; if (n.startsWith("Paint")) m.material = paint; else if (n.startsWith("Accent")) m.material = accent; else if (n.startsWith("Rim")) m.material = rimMat; else if (n.startsWith("LED")) m.material = led; else if (n.startsWith("Glass")) { m.material = glass; m.renderOrder = 1; } else if (n.startsWith("Glow")) { m.material = glowMat; } else if (m.material.isMeshStandardMaterial && !m.material.envMap) { m.material.envMap = env; m.material.needsUpdate = true; } m.castShadow = true; m.receiveShadow = false; });
   const wheels = []; const src = models[veh];
   if (src) {
     const body = src.getObjectByName("Body"), wheel = src.getObjectByName("Wheel");
@@ -3707,7 +3709,7 @@ function interpState(now) {
 
 /* ----------------------------------------------------------------- loop */
 let acc = 0, last = performance.now(), pubT = 0, ledT = 0, crowdT = 0, crowdF = 0, bannerT = 0, lastCount = -1;
-const camPos = V(0, 6, -60), camUp = V(0, 1, 0), camDir = V(0, 0, 1), camVel = V(), camLook = V();
+const camPos = V(0, 6, -60), camUp = V(0, 1, 0), camDir = V(0, 0, 1), camVel = V(), camLook = V(), camFollow = V(0, 0, -60);
 const ctlLocal = newCtl(); const frameTimes = []; let physMs = 0;
 const _r = { p: V(), q: new THREE.Quaternion(), f: V(), t: V(), w: V(), d: V(), l: V() };
 function frame(now) {
@@ -4041,13 +4043,20 @@ function updateCamera(dt, bp) {
   const ang = Math.acos(clamp(camDir.dot(look), -1, 1)); const maxRot = CAM.swivel * (ballCam ? 1.55 : 1.1) * dt;
   if (ang > 1e-4) { const t = Math.min(1, maxRot / ang * (ang > 2.6 ? 0.6 : 1) + dt * 2); camDir.lerp(look, t).normalize(); }
   const ballH = ballCam ? clamp((bp.y - target.y) * 0.04, 0, 0.5) : 0;
-  const want = _r.w.copy(target).addScaledVector(camDir, -(CAM.dist / 100 + 0.25) - ballH).addScaledVector(camUp, CAM.height / 100 + 0.1 + ballH);
-  if (distV(want) < 0.45) { const d0 = _r.d.copy(want).sub(target); const L = d0.length(); d0.normalize(); let t = 0; while (t < L && dist(target.x + d0.x * t, target.y + d0.y * t, target.z + d0.z * t) > 0.5) t += 0.1; want.copy(target).addScaledVector(d0, Math.max(0.3, t - 0.1)); }
-  // Critically damped spring (smooth at any frame rate).
-  // Exact critically damped spring step: stable at any frame rate (explicit Euler blew up below ~10 FPS).
+  // The spring only smooths the followed point; the orbit (direction, distance, height) is applied after it.
+  // Springing the final camera position instead cut straight across the circle when the car turned, so the
+  // camera passed through the car body and it looked hollow/see-through.
   const om = 4 + CAM.stiff * 16, ex = Math.exp(-om * dt);
-  for (const ax of ["x", "y", "z"]) { const x = camPos[ax] - want[ax], tmp = (camVel[ax] + om * x) * dt; camVel[ax] = (camVel[ax] - om * tmp) * ex; camPos[ax] = want[ax] + (x + tmp) * ex; }
-  if (camPos.distanceTo(want) > 12) { camPos.copy(want); camVel.set(0, 0, 0); }
+  if (camFollow.distanceTo(target) > 12) { camFollow.copy(target); camVel.set(0, 0, 0); }
+  for (const ax of ["x", "y", "z"]) { const x = camFollow[ax] - target[ax], tmp = (camVel[ax] + om * x) * dt; camVel[ax] = (camVel[ax] - om * tmp) * ex; camFollow[ax] = target[ax] + (x + tmp) * ex; }
+  const back = CAM.dist / 100 + 0.25 + ballH, up = CAM.height / 100 + 0.1 + ballH;
+  camPos.copy(camFollow).addScaledVector(camDir, -back).addScaledVector(camUp, up);
+  // Never closer to the car than ~85 % of the set distance (the follow lag can shorten it when braking).
+  const off = _r.d.copy(camPos).sub(target), minD = Math.hypot(back, up) * 0.85; if (off.length() < minD) camPos.copy(target).addScaledVector(off.normalize(), minD);
+  // Keep the camera inside the arena (it used to leave through the walls and ceiling when driving on them).
+  // Push it back inside along the surface normal (sliding along the wall), never towards the car.
+  for (let k = 0; k < 3; k++) { const d = distV(camPos); if (d >= 0.6) break; const e = 0.05, nx = dist(camPos.x + e, camPos.y, camPos.z) - dist(camPos.x - e, camPos.y, camPos.z), ny = dist(camPos.x, camPos.y + e, camPos.z) - dist(camPos.x, camPos.y - e, camPos.z), nz = dist(camPos.x, camPos.y, camPos.z + e) - dist(camPos.x, camPos.y, camPos.z - e);
+    const n = _r.w.set(nx, ny, nz); if (n.lengthSq() < 1e-8) break; camPos.addScaledVector(n.normalize(), 0.6 - d); }
   camera.position.copy(camPos); camera.up.copy(camUp);
   const lookAt = ballCam ? camLook.copy(target).addScaledVector(camUp, 0.55).lerp(bp, 0.1) : camLook.copy(target).addScaledVector(camUp, 0.55).addScaledVector(camDir, 3);
   camera.lookAt(lookAt); camera.rotateX((CAM.angle + 4) * Math.PI / 180);
