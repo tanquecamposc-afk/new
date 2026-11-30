@@ -1,5 +1,30 @@
 # Changelog
 
+## [1.5.0] — 2026-11-30 — calidad visual y errores visuales
+Especificación previa: `docs/PROMPT_VISUAL.md`.
+### Corregido
+- **El coche se veía transparente al girar**: la cámara se movía en línea recta hacia su
+  punto ideal y al girar atravesaba la carrocería. Ahora el resorte solo suaviza el punto
+  seguido; la órbita se aplica después con distancia mínima (medido: nunca menos de 2,66 m
+  con ajuste de 2,68 m).
+- La cámara salía de la cancha por paredes y techo: ahora se desliza por la superficie
+  (0 fotogramas fuera en la prueba).
+- Cristal con orden de dibujado estable (escribe profundidad) y reflejos.
+- **Colores lavados en todo el juego**: los colores hex se trataban como lineales; ahora se
+  gestionan como sRGB (pintura, porterías, gradas y luces con su saturación real).
+- **Llantas invisibles**: la tapa del neumático tapaba radios, llanta y freno. Neumático
+  nuevo con perfil redondeado y centro hueco; radios más anchos.
+### Mejorado
+- Faros y pilotos con emisión real (más fuertes al frenar), núcleo del turbo que se enciende
+  al usarlo, llama con núcleo blanco, neumático de goma, LED del buje más suave.
+- **Portada tipo exposición**: escenario oscuro con anillo iluminado, luz principal y de
+  contorno, ambiente de estudio, placa con el nombre del coche, viñeta y animaciones de
+  entrada de los paneles (respetan «reducir movimiento»).
+- Filtrado anisótropo al máximo que permita el dispositivo.
+### Verificado
+- Regresión completa en verde: competitivo, realismo, progresión, multijugador (con modo y
+  mapa sincronizados), QA escritorio/móvil, aterrizaje 60/60 y prueba de cámara.
+
 ## [1.4.0] — 2026-11-29 — competitivo completo, mapas, modos y 4 coches nuevos
 Especificación previa: `docs/PROMPT_MODOS_MAPAS.md`.
 ### Añadido

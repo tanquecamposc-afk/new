@@ -4102,7 +4102,7 @@ function updateCamera(dt, bp) {
 let showStage = null, menuOn = false;
 function ensureStage() {
   if (showStage) return showStage; showStage = new THREE.Group(); showStage.visible = false; scene.add(showStage);
-  const disc = new THREE.Mesh(new THREE.CylinderGeometry(3.1, 3.25, 0.1, 96), new THREE.MeshStandardMaterial({ color: "#06080c", metalness: 0.2, roughness: 0.55, envMap: getCarEnv(), envMapIntensity: 0.3 }));
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(3.1, 3.25, 0.1, 96), new THREE.MeshStandardMaterial({ color: "#030409", metalness: 0.2, roughness: 0.5, envMap: getCarEnv(), envMapIntensity: 0.25 }));
   disc.position.set(0, 0.05, 6); disc.receiveShadow = true; showStage.add(disc);
   const ringMat = new THREE.MeshStandardMaterial({ color: "#3b8dff", emissive: "#3b8dff", emissiveIntensity: 1.6, toneMapped: false });
   const ring = new THREE.Mesh(new THREE.TorusGeometry(3.18, 0.03, 8, 160), ringMat); ring.rotation.x = Math.PI / 2; ring.position.set(0, 0.1, 6); showStage.add(ring);
