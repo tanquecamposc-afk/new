@@ -195,13 +195,31 @@ def build_wheel(M, R, width, spokes):
     """One wheel at the origin, axis along X, outer face toward +X."""
     bpy.ops.object.select_all(action="DESELECT")
     parts = []
-    bpy.ops.mesh.primitive_cylinder_add(radius=R, depth=width, vertices=48, rotation=(0, math.radians(90), 0))
-    tire = bpy.context.active_object
+    # Tyre: a closed profile (tread, rounded shoulders, sidewalls, open centre) spun around the axle.
+    # A filled cylinder (even boolean-cut) left a cap over the rim and hid the spokes.
+    import bmesh
+    prof = [(-0.5, 0.70), (-0.5, 0.88), (-0.46, 0.95), (-0.36, 0.995), (-0.15, 1.0), (0.15, 1.0), (0.36, 0.995), (0.46, 0.95), (0.5, 0.88), (0.5, 0.70), (0.0, 0.69)]
+    N = 56
+    bm = bmesh.new()
+    ring = [[bm.verts.new((px * width, math.cos(2 * math.pi * k / N) * pr * R, math.sin(2 * math.pi * k / N) * pr * R)) for (px, pr) in prof] for k in range(N)]
+    for k in range(N):
+        a0, a1 = ring[k], ring[(k + 1) % N]
+        for j in range(len(prof)):
+            j1 = (j + 1) % len(prof)
+            bm.faces.new((a0[j], a0[j1], a1[j1], a1[j]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    tmesh = bpy.data.meshes.new("tire")
+    bm.to_mesh(tmesh)
+    bm.free()
+    tire = bpy.data.objects.new("tire", tmesh)
+    bpy.context.collection.objects.link(tire)
     tire.data.materials.append(M["Tire"])
-    bv = tire.modifiers.new("bevel", "BEVEL")
-    bv.width = width * 0.24
-    bv.segments = 5
     parts.append(tire)
+    # Inner rim dish behind the spokes (dark, so the spokes read against it).
+    bpy.ops.mesh.primitive_cylinder_add(radius=R * 0.69, depth=0.01, vertices=40, location=(-width * 0.3, 0, 0), rotation=(0, math.radians(90), 0))
+    dish = bpy.context.active_object
+    dish.data.materials.append(M["Trim"])
+    parts.append(dish)
     # Tread grooves.
     for xo in (-width * 0.18, width * 0.18):
         bpy.ops.mesh.primitive_torus_add(major_radius=R + 0.001, minor_radius=0.006, major_segments=48, minor_segments=6,
@@ -210,7 +228,7 @@ def build_wheel(M, R, width, spokes):
         g.data.materials.append(M["Trim"])
         parts.append(g)
     # Rim barrel, lip, spokes, hub, brake disc and caliper.
-    bpy.ops.mesh.primitive_cylinder_add(radius=R * 0.68, depth=width * 0.86, vertices=40, rotation=(0, math.radians(90), 0))
+    bpy.ops.mesh.primitive_cylinder_add(radius=R * 0.68, depth=width * 0.86, vertices=40, end_fill_type="NOTHING", rotation=(0, math.radians(90), 0))
     barrel = bpy.context.active_object
     barrel.data.materials.append(M["Trim"])
     parts.append(barrel)
@@ -232,7 +250,7 @@ def build_wheel(M, R, width, spokes):
         a = 2 * math.pi * k / spokes
         bpy.ops.mesh.primitive_cube_add(size=1, location=(width * 0.42, math.cos(a) * R * 0.33, math.sin(a) * R * 0.33), rotation=(a, 0, 0))
         sp = bpy.context.active_object
-        sp.scale = (0.018, R * 0.6, 0.026 if spokes > 6 else 0.034)
+        sp.scale = (0.02, R * 0.62, R * (0.17 if spokes > 6 else 0.24))   # wide enough to read at play distance
         sp.data.materials.append(M["Rim"])
         b2 = sp.modifiers.new("bevel", "BEVEL")
         b2.width = 0.004
