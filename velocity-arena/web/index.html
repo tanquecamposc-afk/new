@@ -3804,7 +3804,7 @@ function hostAssign() {
     if (p.sameTab || !p.presence || p.presence.role !== "player") continue;
     const prev = game.roster[p.peer]; let car = prev ? prev.car : -1;
     if (car < 0 || used.has(car)) { const pref = p.presence.team === 1 ? 1 : 0; car = w.cars.findIndex((c) => !used.has(c.id) && c.team === pref); if (car < 0) car = w.cars.findIndex((c) => !used.has(c.id)); }
-    if (car >= 0) { used.add(car); const veh = VEH[p.presence.veh] ? p.presence.veh : "velocity_x"; roster[p.peer] = { car, name: String(p.presence.name || "Jugador").slice(0, 16), veh, ack: prev ? prev.ack : 0, q: prev && prev.q ? prev.q : [], lastQ: prev ? prev.lastQ || 0 : 0 }; if (w.cars[car].veh !== veh) { w.cars[car].setVehicle(veh); changed = true; }
+    if (car >= 0) { used.add(car); const veh = VEH[p.presence.veh] ? p.presence.veh : "velocity_x"; roster[p.peer] = { car, name: String(p.presence.name || "Jugador").slice(0, 16), veh, ack: prev ? prev.ack : 0, q: prev && prev.q ? prev.q : [], lastQ: prev ? prev.lastQ || 0 : 0, expect: prev ? prev.expect || 0 : 0 }; if (w.cars[car].veh !== veh) { w.cars[car].setVehicle(veh); changed = true; }
       const cs = Array.isArray(p.presence.cs) ? p.presence.cs : []; const cos = cosOf({ finish: cs[0], accent: cs[1], rims: cs[2], trail: cs[3], goal: cs[4] }); if (JSON.stringify(cos) !== JSON.stringify(w.cars[car].cos || null)) { w.cars[car].cos = cos; changed = true; } }
   }
   if (Object.keys(roster).join() !== Object.keys(game.roster).join()) changed = true;
@@ -3822,11 +3822,18 @@ function hostApplyInputs() {
     const p = byPeer[peer]; const car = game.world.cars[r.car]; const pr = p && p.presence;
     if (!pr || !pr.in) { zeroCtl(car.ctl); continue; }
     const q = r.q || (r.q = []); let last = r.lastQ || 0;
-    if ((pr.seq | 0) < last - 240) { q.length = 0; last = 0; }   // the guest restarted its numbering (rejoined)
+    if ((pr.seq | 0) < last - 240) { q.length = 0; last = 0; r.expect = 0; }   // the guest restarted its numbering (rejoined)
     if (Array.isArray(pr.ins)) { for (const e of pr.ins) if (Array.isArray(e) && (e[0] | 0) > last) { q.push(e); last = e[0] | 0; } }
     else if ((pr.seq | 0) > last) { q.push([pr.seq | 0, ...pr.in]); last = pr.seq | 0; }
-    r.lastQ = last; if (q.length > 24) q.splice(0, q.length - 12);   // host fell behind: catch up instead of lagging forever
-    const e = q.shift(); if (e) { unpackCtl(e.slice(1), car.ctl); r.ack = e[0] | 0; }   // starved: keep the previous input
+    r.lastQ = last; if (!r.expect) r.expect = q.length ? q[0][0] | 0 : 0; if (!r.expect) continue;
+    // One guest input per host tick, matched by number. A late or lost input is replaced by the previous one
+    // but still counted, so host and guest always simulate the same number of ticks (when it arrives later it is
+    // discarded). The host never runs more than 6 ticks ahead of what it has received, and skips ahead if it
+    // falls more than 24 ticks behind.
+    if (last - r.expect > 24) r.expect = last - 12;
+    while (q.length && (q[0][0] | 0) < r.expect) q.shift();
+    if (q.length && (q[0][0] | 0) === r.expect) { unpackCtl(q.shift().slice(1), car.ctl); r.ack = r.expect++; }
+    else if (r.expect <= last + 6) r.ack = r.expect++;   // missing: repeat the previous input for this tick
   }
 }
 function packState() {
