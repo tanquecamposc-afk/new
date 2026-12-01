@@ -25,6 +25,18 @@ Catálogo generado desde el juego: `docs/CATALOGO.md`. Solo versión web; Godot 
 ### Cambiado
 - Pase a 2.000 XP por nivel: con 1.000 un jugador casual lo terminaba en 5 de las 13 semanas.
 - La escena 3D del menú no se dibuja cuando la tienda, los desafíos o el perfil la tapan entera.
+### Medidas (Chromium con render por software, sin GPU; partida 3v3 de bots, 45 s)
+| | 1.6 | 1.7 |
+|---|---|---|
+| Competitivo: FPS / fotograma mediano | 8,4 / 116,7 ms | 7,8 / 116,7 ms |
+| Competitivo: llamadas de dibujo / triángulos | 136 / 235 mil | 150 / 259 mil |
+| Alto: FPS / fotograma mediano | 1,2 / 916,6 ms | 1,2 / 916,6 ms |
+| Alto: llamadas de dibujo / triángulos | 240 / 864 mil | 221 / 851 mil |
+| Memoria JS al final (Competitivo) | 49,8 MB | 45,1 MB |
+| Tienda abierta (sin escena 3D detrás) | — | ~60 FPS frente a ~1,5 con la escena |
+- Las diferencias de dibujo cambian de signo según el preset: los bots llevan coches y cosméticos al
+  azar. Sin regresión medible en partida. Abrir y cerrar tienda, inspección, garaje y pase 9 veces:
+  0 geometrías huérfanas nuevas, montón JS 33,4 → 33,9 MB, shaders y DOM estables.
 
 ## [1.6.0] — 2026-11-30 — rendimiento, fluidez y corrección de errores
 Causas raíz y soluciones de cada error: `docs/PROMPT_RENDIMIENTO.md`. Pruebas: `tests/web/`.
