@@ -17,6 +17,8 @@ protocols:
 linux:
   target: [AppImage, deb, tar.gz]
   category: Network;WebBrowser
+  maintainer: NEXUS Browser contributors <noreply@nexus-browser.invalid>
+  syncDesktopName: true
   icon: resources/icon.png
   mimeTypes: [text/html, x-scheme-handler/http, x-scheme-handler/https]
   desktop:

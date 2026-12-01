@@ -23,7 +23,7 @@ export async function launch(userData, extraArgs = []) {
   const ui = await waitForPage(app, (u) => u.startsWith('nexus://chrome/'));
   ui.on('pageerror', (e) => errors.push(`[ui] ${e.message}`));
   ui.on('console', (m) => m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text()) && errors.push(`[ui console] ${m.text()}`));
-  await ui.waitForFunction(() => Boolean(window.nexus), null, { timeout: 30000 });
+  await ui.waitForFunction(() => Boolean(window.nexus), null, { timeout: 30000, polling: 50 });
   await ui.waitForSelector('.omnibox', { timeout: 30000 });
   return { app, ui, errors };
 }

@@ -69,3 +69,9 @@ Rachas de bajas con bonos, golpes críticos, carteles animados de ola, monedas q
 | `Espacio` | Pausa |
 | `F` | Velocidad x1 / x2 / x3 |
 | `A` / `S` | Bombardeo aéreo / Suministros |
+
+---
+
+## NEXUS Browser
+
+Este repositorio también contiene **[NEXUS Browser](nexus-browser/)**, un navegador web de escritorio basado en Chromium (Electron) con privacidad integrada, herramientas técnicas avanzadas y asistente de IA opcional. Consulta [nexus-browser/README.md](nexus-browser/README.md).

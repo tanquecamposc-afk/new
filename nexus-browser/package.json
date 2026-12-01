@@ -16,11 +16,14 @@
     "dist": "npm run build && electron-builder --publish never",
     "dist:linux": "npm run build && electron-builder --linux --publish never",
     "dist:win": "npm run build && electron-builder --win --publish never",
-    "dist:mac": "npm run build && electron-builder --mac --publish never"
+    "dist:mac": "npm run build && electron-builder --mac --publish never",
+    "test:perf": "npm run build && node tests/e2e/perf.mjs"
   },
   "author": "NEXUS Browser contributors",
   "license": "MIT",
   "devDependencies": {
+    "@anthropic-ai/sdk": "^1.16.0",
+    "@ghostery/adblocker": "^2.20.3",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
@@ -28,19 +31,23 @@
     "electron": "^45.5.0",
     "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
+    "lucide-react": "^1.85.0",
     "playwright-core": "^1.63.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "typescript": "^7.0.2",
     "vite": "^8.4.0",
     "vitest": "^5.1.2"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.16.0",
-    "@ghostery/adblocker": "^2.20.3",
     "electron-updater": "^6.8.11",
-    "lucide-react": "^1.85.0",
-    "pdfjs-dist": "^6.5.438",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "pdfjs-dist": "^6.5.438"
   },
-  "productName": "NEXUS Browser"
+  "productName": "NEXUS Browser",
+  "homepage": "https://github.com/tanquecamposc-afk/new",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/tanquecamposc-afk/new.git"
+  },
+  "desktopName": "nexus-browser.desktop"
 }

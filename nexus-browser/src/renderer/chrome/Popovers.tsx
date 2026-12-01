@@ -86,7 +86,13 @@ interface SiteInfo {
 export function SitePanel({ tab, onClose }: { tab: TabInfo; onClose: () => void }) {
   useOverlay(true);
   const [info, setInfo] = useState<SiteInfo | null>(null);
-  const load = () => void api.invoke<SiteInfo>('site:info', tab.id).then(setInfo).catch(() => undefined);
+  const [creds, setCreds] = useState<{ id: number; origin: string; username: string }[]>([]);
+  const load = () => {
+    void api.invoke<SiteInfo>('site:info', tab.id).then((i) => {
+      setInfo(i);
+      if (i.credentials > 0) void api.invoke<typeof creds>('vault:list').then((l) => setCreds(l.filter((c) => c.origin === i.origin)));
+    }).catch(() => undefined);
+  };
   useEffect(load, [tab.id]);
   const isWeb = /^https?:/.test(tab.url);
   const sec = tab.security;
@@ -141,6 +147,17 @@ export function SitePanel({ tab, onClose }: { tab: TabInfo; onClose: () => void 
                 </select>
               </div>
             ))}
+            {creds.length > 0 && (
+              <>
+                <div className="menu-label" style={{ marginTop: 8 }}>Contraseñas guardadas</div>
+                {creds.map((c) => (
+                  <div key={c.id} className="row" style={{ padding: '4px 10px' }}>
+                    <KeyRound size={14} className="muted" /><span className="grow ellipsis">{c.username || '(sin usuario)'}</span>
+                    <button className="btn sm primary" onClick={() => void api.invoke<boolean>('vault:fill', tab.id, c.id).then((ok) => { toast(ok ? 'Credenciales rellenadas' : 'No hay un formulario de acceso en esta página', ok ? 'ok' : 'error'); if (ok) onClose(); })}>Rellenar</button>
+                  </div>
+                ))}
+              </>
+            )}
             <div className="sep" />
             <div className="row" style={{ padding: '4px 10px' }}>
               <Cookie size={15} className="muted" /><span className="grow">{info.cookies} cookies de este sitio</span>

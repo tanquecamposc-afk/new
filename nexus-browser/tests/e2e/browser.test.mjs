@@ -252,6 +252,14 @@ test('gestor de contraseñas: ofrece guardar al iniciar sesión y las cifra', as
   assert.equal(creds.origin, fx.base);
   assert.equal(creds.secret, undefined, 'la lista nunca expone el secreto');
   assert.equal(await invoke(ui, 'vault:reveal', creds.id), 'S3creta!');
+  // Autorrelleno desde el panel del sitio en una carga nueva del formulario.
+  await invoke(ui, 'tab:navigate', id, `${fx.base}/login.html?otra=1`);
+  const page2 = await waitForPage(app, (u) => u.includes('login.html?otra=1'));
+  await page2.waitForSelector('#pass');
+  await page2.evaluate(() => { document.getElementById('user').value = ''; document.getElementById('pass').value = ''; });
+  await ui.click('.omnibox .sec');
+  await ui.click('.popover >> text=Rellenar');
+  await waitFor(() => page2.evaluate(() => document.getElementById('pass').value === 'S3creta!' && document.getElementById('user').value === 'ana@example.com'), { message: 'autorrelleno' });
   await invoke(ui, 'tab:close', id);
 });
 

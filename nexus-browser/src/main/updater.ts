@@ -32,7 +32,11 @@ export function initUpdater() {
   updater.on('update-not-available', () => set({ state: 'not-available', version: app.getVersion() }));
   updater.on('download-progress', (p) => set({ state: 'downloading', progress: Math.round(p.percent) }));
   updater.on('update-downloaded', (i) => set({ state: 'downloaded', version: i.version }));
-  updater.on('error', (e) => set({ state: 'error', message: e.message }));
+  updater.on('error', (e) => {
+    if (/No published versions/i.test(e.message)) set({ state: 'not-available', version: app.getVersion(), message: 'Aún no hay versiones publicadas' });
+    else set({ state: 'error', message: e.message });
+  });
+  updater.logger = null;
   setTimeout(() => void updater?.checkForUpdates().catch(() => undefined), 15000);
 }
 

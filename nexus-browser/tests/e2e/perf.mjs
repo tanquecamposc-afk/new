@@ -1,0 +1,26 @@
+// Mide arranque, memoria con varias pestañas y el ahorro de la suspensión. Uso: node tests/e2e/perf.mjs (con pantalla o xvfb-run)
+import { launch, invoke, tempUserData, close, waitFor, state } from './helpers.mjs';
+import { startFixtures } from './fixtures.mjs';
+const fx = await startFixtures();
+const t0 = performance.now();
+const { app, ui } = await launch(tempUserData());
+const startup = Math.round(performance.now() - t0);
+const mem = async () => (await invoke(ui, 'metrics:get')).totals.memoryMB;
+await new Promise((r) => setTimeout(r, 1500));
+const base = await mem();
+for (let i = 0; i < 10; i++) await invoke(ui, 'tab:new', `${fx.base}/index.html?n=${i}`, { active: false });
+await waitFor(async () => (await state(ui)).tabs.filter((t) => t.title === 'Página de prueba NEXUS' && !t.loading).length === 10, { timeout: 30000 });
+await new Promise((r) => setTimeout(r, 1500));
+const ten = await mem();
+const s = await state(ui);
+let suspended = 0;
+for (const t of s.tabs) if (t.id !== s.activeTabId && (await invoke(ui, 'tab:suspend', t.id))) suspended++;
+await new Promise((r) => setTimeout(r, 2500));
+const after = await mem();
+const t1 = performance.now();
+const id = s.tabs.find((t) => t.id !== s.activeTabId).id;
+await invoke(ui, 'tab:activate', id);
+await waitFor(async () => (await state(ui)).tabs.find((t) => t.id === id && !t.suspended && !t.loading));
+console.log(JSON.stringify({ arranqueMs: startup, memoriaBaseMB: base, memoria10PestanasMB: ten, suspendidas: suspended, memoriaTrasSuspenderMB: after, ahorroMB: ten - after, reactivarPestanaMs: Math.round(performance.now() - t1) }, null, 2));
+await close(app);
+fx.close();
