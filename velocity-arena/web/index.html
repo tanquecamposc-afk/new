@@ -359,7 +359,8 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 @media (max-width: 860px) {
   #topbar { flex-wrap: wrap; gap: 0 12px; height: auto; padding-bottom: 0; }
   #topbar .logo { font-size: 20px; padding-block: 10px; }
-  .nav { order: 3; flex: 1 0 100%; height: 42px; }
+  .nav { order: 3; flex: 1 0 100%; height: 42px; -webkit-mask-image: linear-gradient(90deg, #000 86%, transparent); mask-image: linear-gradient(90deg, #000 86%, transparent); }
+  .nav.end { -webkit-mask-image: none; mask-image: none; }
   .navtab { font-size: 15px; padding: 0 10px; }
   .lvlbadge { min-width: 0; }
   .lvlbadge small, .lvlbadge .bar { display: none; }
@@ -425,12 +426,18 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .prof .lvlbadge { min-width: 104px; }
 @media (max-width: 1500px) { .prof .rank { display: none; } }
 body.kbnav :focus { outline: 2px solid var(--cyan) !important; outline-offset: 2px; }
+.kicker { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.shop-top > div, .g-top > div { min-width: 0; }
+/* phones in portrait: garage and item inspection leave the top of the screen to the car */
+@media (max-width: 700px) and (orientation: portrait) {
+  body.menu .panel[data-view="garage"], body.menu .panel[data-view="shopdetail"] { top: 44vh; max-height: calc(56vh - 12px - env(safe-area-inset-bottom, 0px)); }
+}
 @media (min-width: 861px) and (max-width: 1440px) {
   #topbar { gap: 14px; } #topbar .logo { font-size: 20px; }
   .navtab { font-size: 15px; padding: 0 8px; letter-spacing: 0.04em; }
   .prof .lvlbadge { min-width: 0; } .lvlbadge small, .lvlbadge .bar { display: none; }
 }
-@media (min-width: 861px) and (max-width: 1080px) { #topbar .logo span { display: none; } .navtab { font-size: 14px; padding: 0 6px; } }
+@media (min-width: 861px) and (max-width: 1160px) { #topbar .logo span { display: none; } .navtab { font-size: 14px; padding: 0 6px; } }
 .art-pack .art.mini { width: auto; }
 .panel > * { flex-shrink: 0; }
 .hubs > .hub { min-width: 0; }
@@ -461,7 +468,7 @@ body.menu .panel[data-view="pass"] { left: 0; right: 0; width: auto; max-height:
 .pass-plate > b { font-family: var(--title); font-size: 22px; line-height: 1.1; }
 .pass-plate > small { font-family: var(--title); letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent-hi); font-size: 11px; }
 .pp-meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--dim); }
-.pass-bottom { grid-column: 1 / -1; grid-row: 3; display: flex; flex-direction: column; gap: 6px; }
+.pass-bottom { grid-column: 1 / -1; grid-row: 3; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .pass-nav { display: flex; gap: 6px; align-items: center; }
 .pass-nav .btn { flex: none; width: auto; padding: 6px 12px; }
 .pn-lbl { font-family: var(--title); font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); }
@@ -586,9 +593,10 @@ body.menu .panel[data-view="garage"] { width: min(580px, calc(100% - 32px)); }
 @keyframes cineIn { from { opacity: 0; letter-spacing: 0.6em; transform: scale(1.3); } to { opacity: 1; letter-spacing: 0.02em; transform: none; } }
 body:not([data-view="main"]):not([data-view="garage"]) #hero { display: none !important; }
 @media (max-width: 760px) {
-  body.menu .panel[data-view="pass"] { grid-template-columns: 1fr; grid-template-rows: auto auto 1fr auto; overflow-y: auto; }
+  body.menu .panel[data-view="pass"] { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr auto; overflow-y: auto; overflow-x: hidden; }
   .pass-head, .pass-plate { grid-column: 1; } .pass-plate { grid-row: 2; } .pass-bottom { grid-row: 4; }
   .pass-title { font-size: 30px; } .pc-col { width: 96px; } .pc-col.mile { width: 116px; }
+  .pass-nav { flex-wrap: wrap; } .pass-nav .btn { padding: 6px 10px; }
   .feat-row { grid-template-columns: 1fr; } .sgrid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
   .hubs { grid-template-columns: 1fr; } .pstats { grid-template-columns: repeat(2, 1fr); } .rstats { grid-template-columns: repeat(3, 1fr); }
   body.menu .panel[data-view="shop"], body.menu .panel[data-view="challenges"], body.menu .panel[data-view="profile"] { left: 16px; transform: none; width: calc(100% - 32px); }
@@ -4392,6 +4400,7 @@ function frame(now) {
   const rawDt = (now - last) / 1000; const dt = Math.min(0.1, rawDt); last = now;
   frameTimes.push(rawDt * 1000); if (frameTimes.length > 300) frameTimes.shift(); dynResTick(rawDt); padMenu(now);
   if (game) {
+    if (camera.view && camera.view.enabled) camera.clearViewOffset();
     // Local matches (not ranked, not online) pause while the in-game menu is open.
     game.paused = game.mode === "offline" && !game.ranked && !panel.hidden && game.world.phase !== "end";
     if (game.paused) acc = 0; else acc += dt; let steps = 0; const p0 = performance.now();
@@ -4944,13 +4953,15 @@ function menuScene(dt, now) {
     if (boosting && Q.particles > 0) { const p0 = _fx[2].copy(showcase.root.position).addScaledVector(fw, -showcase.nozzleZ - 0.1); p0.y += 0.2; for (let k = 0; k < 2; k++) emitBoost(p0.x, p0.y, p0.z, fw.x * 0.5, 0, fw.z * 0.5, 0, 0, 0, showcase.trail, TEAM[0]); }
     for (const [k, w] of showcase.wheels.entries()) { w.position.y = -C.sRest + (VEH[showcase.veh] || VEH.velocity_x).R; if (insp.spin) { w.children[0].rotation.x -= dt * 16; if (k >= 2 && showcase.tt) { const wp = w.getWorldPosition(_fx[3]); emitWheelTrail(showcase.tt, wp.x, wp.y - 0.15, wp.z, fw.x * 15, fw.z * 15); } } }
   }
-  const wide = innerWidth > 700 ? 0.75 : 0;
+  const wide = innerWidth > 700 ? 0.75 : 0, asp = innerWidth / Math.max(1, innerHeight);
+  const portrait = innerWidth <= 700 && asp < 1, pk = portrait ? clamp(1 / asp, 1, 2.2) : 1;   // narrow screens: keep the whole car in frame
+  if (portrait && (view === "garage" || view === "shopdetail")) camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight * 0.21, innerWidth, innerHeight); else if (camera.view && camera.view.enabled) camera.clearViewOffset();
   if (manual) {   // inspection orbit: fixed front-left azimuth; the car turns with drag, the camera zooms and tilts
-    const az = 0.65, d = insp.dist, pch = insp.pitch; camera.position.set(Math.sin(az) * Math.cos(pch) * d, 0.35 + Math.sin(pch) * d, 6 + Math.cos(az) * Math.cos(pch) * d);
+    const az = 0.65, d = insp.dist * pk, pch = insp.pitch; camera.position.set(Math.sin(az) * Math.cos(pch) * d, 0.35 + Math.sin(pch) * d, 6 + Math.cos(az) * Math.cos(pch) * d);
     const rx = Math.cos(az), rz = -Math.sin(az), sh = view === "pass" ? 0.15 : wide; camera.up.set(0, 1, 0); camera.lookAt(-rx * sh, view === "pass" ? 0.05 : 0.3, 6 - rz * sh);
   } else {
     // Orbit the showcase car; aim left of it so the car sits on the right, clear of the menu panel.
-    const a = t * 0.08, cx = Math.sin(a) * 3.4, cz = 6 + Math.cos(a) * 3.4; camera.position.set(cx, 1.15 + Math.sin(t * 0.13) * 0.1, cz); camera.up.set(0, 1, 0);
+    const a = t * 0.08, cx = Math.sin(a) * 3.4 * pk, cz = 6 + Math.cos(a) * 3.4 * pk; camera.position.set(cx, 1.15 + (pk - 1) * 0.6 + Math.sin(t * 0.13) * 0.1, cz); camera.up.set(0, 1, 0);
     const rx = Math.cos(a), rz = -Math.sin(a), sh = view === "pass" ? 0.15 : wide;   // camera right vector on the ground plane
     camera.lookAt(-rx * sh, view === "pass" ? -0.05 : 0.25, 6 - rz * sh);
   }
@@ -5579,6 +5590,9 @@ function renderTopbar() {
     if ((id === "pase" && pendingClaims().length) || (id === "retos" && chClaimable().length) || (id === "jugar" && spinAvailable())) b.append(h("i", { class: "dot", title: "Hay recompensas" }));
     nav.append(b);
   }
+  // phones: the tabs scroll sideways; keep the current one in view and fade the edge while more tabs follow
+  const navEnd = () => nav.classList.toggle("end", nav.scrollLeft + nav.clientWidth >= nav.scrollWidth - 4); nav.addEventListener("scroll", navEnd, { passive: true });
+  requestAnimationFrame(() => { const on = nav.querySelector(".on"); if (on && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = Math.max(0, on.offsetLeft - 24); navEnd(); });
   const pi = passInfo();
   const pass = h("button", { class: "lvlbadge", type: "button", title: "Velocity Pass", onclick: () => { passSel = null; passMenu(); } }, [h("b", { text: String(pi.tier) }), h("small", { text: "Pase" + (profile.pass.prem ? " premium" : "") }), h("div", { class: "bar" }, [Object.assign(h("i"), { style: `width:${Math.round((pi.tier < PASS.tiers ? pi.into / pi.need : 1) * 100)}%` })])]);
   const coins = h("div", { class: "coins", title: "Créditos" }, [fmt(profile.coins), h("small", { text: "CR" })]);
