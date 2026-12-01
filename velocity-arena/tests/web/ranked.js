@@ -10,6 +10,8 @@ await c.route('https://cdn.jsdelivr.net/npm/three@0.147.0/**',r=>r.fulfill({stat
 await c.route('https://fonts.googleapis.com/**',r=>r.fulfill({status:200,contentType:'text/css',body:''}));
 await c.addInitScript("if(!sessionStorage.getItem('init')){localStorage.clear(); sessionStorage.setItem('init','1');} localStorage.setItem('va_preset','competitive'); localStorage.setItem('va_rf','2')");
 const p=await c.newPage(); const errs=[]; global.__errs=errs; global.__p=p; p.on('pageerror',e=>errs.push(e.message)); p.on('console',m=>{if(m.type()==='error')errs.push(m.text().slice(0,200));});
+const tap=async(scope,txt,sel='button,.navtab,.tab,.pc-cell,.item-card,.scard,.hub')=>{ const ok=await p.evaluate(([scope,txt,sel])=>{ const root=document.querySelector(scope)||document; const el=[...root.querySelectorAll(sel)].find(e=>e.textContent.includes(txt) && e.offsetParent!==null); if(!el) return false; el.click(); return true; },[scope,txt,sel]); if(!ok) throw new Error('tap: no '+scope+' / '+txt); await p.waitForTimeout(150); };
+const card=async(name,sel='.item-card')=>{ const ok=await p.evaluate(([name,sel])=>{ const el=[...document.querySelectorAll(sel)].find(e=>{ const b=e.querySelector('b'); return b && b.textContent.trim()===name; }); if(!el) return false; el.click(); return true; },[name,sel]); if(!ok) throw new Error('card: no '+name); await p.waitForTimeout(150); };
 await p.goto('http://localhost:8778/'); await p.waitForFunction(()=>Object.keys(models).length>=10,null,{timeout:90000}); await p.waitForTimeout(500);
 const finish=async(score)=>{ await p.evaluate((sc)=>{ game.playT=80; game.world.score=sc; game.world.left=0.3; }, score); await p.waitForFunction(()=>game&&game.world.phase==='end',null,{timeout:90000}); await p.waitForTimeout(3300); };
 // 1) open ranked, pick Difícil, search
@@ -85,20 +87,21 @@ check(r7.se.lvl===1 && r7.se.prog===9 && r7.got0===1, 'sin el rango Plata la vic
 await p.evaluate(()=>{ leaveRoom(); endGame(); store.set('rf','2'); profile.rank.lists[2].pr=244; saveProfile(); mainMenu(); });
 const mig=await p.evaluate(()=>{ const x=sanitizeProfile({coins:100, rank:{pr:450, played:7, wins:4, losses:3, best:1, rewarded:[1]}}); return {l2:x.rank.lists[2].pr, w:x.rank.lists[2].wins, l1:x.rank.lists[1].pr, rew:x.rank.rewarded, se:x.rank.season.n}; });
 check(mig.l2===450 && mig.w===4 && mig.l1===0 && mig.rew.includes(1) && mig.se===1, 'guardado antiguo: su rango pasa a Dobles '+JSON.stringify(mig));
-// 6) daily challenges pay once
-const ch=await p.evaluate(()=>{ const cs=todayChallenges(); profile.ch.done=[]; profile.ch.prog={}; const c=cs[0]; const x0=profile.xp, c0=profile.coins; for(let i=0;i<c.n+3;i++) track(c.stat); const x1=profile.xp, c1=profile.coins; for(let i=0;i<3;i++) track(c.stat); return {id:c.id, gainXP:x1-x0, gainCR:c1-c0, expXP:c.xp, expCR:c.cr, again:profile.xp-x1, done:profile.ch.done.includes(c.id), same:JSON.stringify(cs.map(x=>x.id))===JSON.stringify(todayChallenges().map(x=>x.id))}; });
-check(ch.done && ch.gainXP===ch.expXP && ch.gainCR>=ch.expCR && ch.again===0 && ch.same, 'desafío diario se completa y paga una sola vez '+JSON.stringify(ch));
+// 6) daily challenges: progress only from verified match stats, claimed manually once
+const ch=await p.evaluate(()=>{ profile.ch=newScope('day',today()); const cs=curDaily(); const c=cs[0]; const d={matches:0,sets:{}}; d[c.stat||'matches']=c.n; applyStats(d); const x0=profile.pass.xp, c0=profile.coins; const r1=claimCh('d',c.id); const x1=profile.pass.xp, c1=profile.coins; const r2=claimCh('d',c.id);
+  return {id:c.id, gainXP:x1-x0, gainCR:c1-c0, expXP:c.xp, expCR:c.cr, again:r2, done:profile.ch.done.includes(c.id), same:JSON.stringify(cs.map(x=>x.id))===JSON.stringify(curDaily().map(x=>x.id))}; });
+check(ch.done && ch.gainXP===ch.expXP && ch.gainCR===ch.expCR && ch.again===null && ch.same, 'desafío diario se completa y paga una sola vez '+JSON.stringify(ch));
 // 7) shop: pack + goal explosion
 await p.evaluate(()=>{ profile.coins=20000; saveProfile(); mainMenu(); });
-await p.click('nav >> text=Tienda'); await p.screenshot({path:OUT+'/r_shop.png'});
-check(await p.evaluate(()=>/\d\d:\d\d:\d\d/.test(document.getElementById('cd').textContent)), 'cuenta atrás de ofertas visible');
-await p.click('.tab:has-text("Packs")'); await p.click('.item-card:has-text("Pack Fiesta")'); await p.screenshot({path:OUT+'/r_detail.png'});
-await p.click('button:has-text("Comprar")');
+await tap('nav','Tienda'); await p.screenshot({path:OUT+'/r_shop.png'});
+check(await p.evaluate(()=>[...document.querySelectorAll('[data-cd]')].some(e=>/\d/.test(e.textContent))), 'cuenta atrás de ofertas visible');
+await tap('.tabs','Paquetes'); await card('Pack Fiesta','.scard'); await p.screenshot({path:OUT+'/r_detail.png'});
+await tap('.panel','Comprar ·'); await tap('.panel','Confirmar compra'); await p.evaluate(()=>{ while(popQ.length) popQ.shift(); nextPop(); });
 check(await p.evaluate(()=>profile.owned.goal_confetti && profile.owned.trail_rainbow && profile.owned.acc_pink), 'comprar Pack Fiesta da sus 3 artículos');
-await p.click('button:has-text("Volver")'); await p.click('nav >> text=Garaje'); await p.click('.tab:has-text("Explosión")'); await p.click('.item-card:has-text("Confeti")'); await p.waitForTimeout(150);
+await tap('.panel','Volver a la tienda'); await tap('nav','Garaje'); await tap('.gtabs','Explosión de gol'); await card('Confeti'); await p.waitForTimeout(150);
 const n0=await p.evaluate(()=>fxAdd.n); check(n0>150 && await p.evaluate(()=>profile.eq.goal==='goal_confetti'), 'equipar Confeti lanza la explosión en el garaje ('+n0+' partículas)');
 await p.evaluate(()=>{ panel.hidden=true; }); await p.waitForTimeout(400); await p.screenshot({path:OUT+'/r_confetti.png'}); await p.evaluate(()=>{ panel.hidden=false; });
-await p.click('text=Listo');
+await tap('.panel','Listo');
 await p.click('.mode:has-text("Contra bots")'); await p.click('text=Empezar'); await p.waitForFunction(()=>game.world.phase==='play',null,{timeout:60000});
 await p.evaluate(()=>{ window.__ge=[]; const o=goalExplosion; goalExplosion=(id,pos,col)=>{ __ge.push(id); return o(id,pos,col); }; game.world.ball.pos.set(0,2,51); game.world.ball.vel.set(0,0,10); game.world.lastTouch=0; });
 await p.waitForFunction(()=>game.world.score[0]===1,null,{timeout:30000}); await p.waitForTimeout(250);

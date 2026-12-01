@@ -3076,7 +3076,7 @@ const SECC_NAMES = ["Blanco", "Grafito", "Oro", "Cian", "Rosa", "Lima", "Rojo", 
 // ---- account level (uncapped) and Velocity Pass (season 1: Ignición)
 const LEVEL_CAP = 999;
 const levelCost = (n) => 400 + 40 * Math.min(n - 1, 40);
-const PASS = { season: 1, name: "Velocity Pass · Ignición", start: "2026-11-29", end: "2027-02-28", tiers: 100, tierXP: 1000, bonusXP: 1500, premium: 1000 };
+const PASS = { season: 1, name: "Velocity Pass · Ignición", start: "2026-11-29", end: "2027-02-28", tiers: 100, tierXP: 2000, bonusXP: 2500, premium: 1000 };   // 2000 XP/tier: ~10 weeks for a casual player (3 days/week), see docs/FASE_1_7.md
 const PASS_FREE = { 1: "dec_carbon", 4: "av_ball", 7: "bn_hex", 10: "trail_frost", 13: "acc_teal", 16: "dec_chevron", 18: "ti_rookie", 20: "goal_shatter", 23: "av_bolt", 26: "bd_bronze",
   30: "rim_lime", 33: "bn_sunset", 36: "eng_ev", 38: "tt_frost", 40: "dec_frost", 43: "av_shield", 46: "bn_circuit", 50: "goal_golden", 53: "ti_aerial", 56: "av_star", 58: "bd_silver",
   60: "bd_gold", 63: "rim_carbon", 66: "av_wheel", 70: "dec_camo", 73: "ti_fast", 76: "av_trophy", 80: "tt_neon", 83: "goal_volcano", 84: "bn_grid", 90: "fin_glossy", 100: "ti_veteran" };
@@ -5290,6 +5290,8 @@ function passMenu(keepScroll) {
     h("div", { class: "pass-lvl" }, [h("b", { text: String(pi.tier) }), h("div", {}, [h("small", { text: pi.tier < PASS.tiers ? "Nivel " + pi.tier + " · " + fmt(pi.into) + " / " + fmt(pi.need) + " XP" : "Nivel 100 · extra " + (pi.bonus) + " · " + fmt(pi.bonusInto) + " / " + fmt(PASS.bonusXP) + " XP" }),
       h("div", { class: "bar big" }, [Object.assign(h("i"), { style: `width:${Math.round((pi.tier < PASS.tiers ? pi.into / pi.need : pi.bonusInto / PASS.bonusXP) * 100)}%` })])])]),
     h("p", { class: "note", text: "Termina en " + days + " días · " + fmt(PASS.tierXP) + " XP por nivel · XP: partidas, goles, asistencias, paradas y desafíos." })]);
+  { const got = P.cf.length + (P.prem ? P.cp.length : 0), total = PASS.tiers * (P.prem ? 2 : 1);   // season completion
+    head.append(h("p", { class: "note", text: "Temporada: " + Math.round(Math.min(pi.tier, PASS.tiers) / PASS.tiers * 100) + " % · " + got + " / " + total + " recompensas reclamadas" + (P.bonus ? " · " + P.bonus + " niveles extra" : "") })); }
   if (P.prem) head.append(h("p", { class: "prem-on", text: "Pase premium activo" }));
   else head.append(btn("Pase premium · " + fmt(PASS.premium) + " CR", profile.coins >= PASS.premium ? "Incluye los niveles ya alcanzados" : "Te faltan " + fmt(PASS.premium - profile.coins) + " CR", () => { const e = buyPremium(); passMsg = e || "¡Pase premium activado! Ya puedes reclamar la pista premium."; if (!e) rewardPop("Velocity Pass premium", [], 0, true); else sfx("error"); passMenu(true); }, true));
   const pend = passClaimable(); if (pend.length) head.append(btn("Reclamar todo (" + pend.length + ")", "", () => { const items = [], before = profile.coins; let any = false; for (const [tr, t] of passClaimable()) { if (tr === "b") { claimPass("b"); any = true; continue; } const rr = passReward(tr, t); if (claimPass(tr, t)) { any = true; items.push(...rr.items); } }
@@ -5533,7 +5535,7 @@ function grantMatch(m) {
 // Animated progress bar across levels: info(xp) -> { n, frac, label }
 function progBar(label, info, x0, x1, delay) {
   const fill = h("i"), txt = h("small"), lvl = h("b"); const box = h("div", { class: "rprog" }, [h("span", { class: "rp-l", text: label }), lvl, h("div", { class: "bar big" }, [fill]), txt]);
-  const set = (x) => { const i = info(x); lvl.textContent = i.n; fill.style.width = Math.round(i.frac * 100) + "%"; txt.textContent = i.label; return i.n; };
+  const set = (x) => { const i = info(Math.round(x)); lvl.textContent = i.n; fill.style.width = Math.round(i.frac * 100) + "%"; txt.textContent = i.label; return i.n; };
   let last = set(x0); box._done = () => set(x1);
   setTimeout(() => { const t0 = performance.now(), dur = 1500; const step = (now) => { if (!box.isConnected) return; const f = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - f, 3); const n = set(x0 + (x1 - x0) * e); if (n !== last) { last = n; box.classList.remove("up"); void box.offsetWidth; box.classList.add("up"); sfx("tier"); } if (f < 1 && !resSkip) requestAnimationFrame(step); else set(x1); }; requestAnimationFrame(step); }, delay);
   return box;

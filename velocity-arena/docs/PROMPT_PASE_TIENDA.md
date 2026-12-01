@@ -27,6 +27,8 @@ Una hora de juego (≈12 partidas) da ≈1.200–1.800 CR: un objeto legendario 
 ≈1,5–2 h. La pista premium devuelve más créditos de los que cuesta si se completa.
 ### Velocity Pass (Temporada 1 · Ignición)
 - 100 niveles, 1.000 XP por nivel; después del 100, niveles extra cada 1.500 XP con créditos.
+  **Revisado tras medir (ver `FASE_1_7.md`): 2.000 XP por nivel y 2.500 por nivel extra**, porque con 1.000
+  un jugador casual terminaba el pase en 5 de las 13 semanas de la temporada.
 - Pista gratuita y pista premium; hitos en los niveles 1, 10, 20 … 100; el nivel 100 tiene un
   conjunto exclusivo «Ignición» con presentación propia.
 - XP de partida con desglose (resultado, goles, asistencias, paradas, tiros, tiempo, MVP),

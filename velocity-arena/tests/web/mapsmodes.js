@@ -58,7 +58,7 @@ await p.evaluate(()=>{ panel.hidden=true; }); await p.screenshot({path:OUT+'/mod
 await p.evaluate(()=>{ leaveRoom(); endGame(); profile.coins=20000; saveProfile(); mainMenu(); });
 const cars=await p.evaluate(()=>['vortex','halcon','titan','mako'].map(id=>({id, model:!!models[id], meshes:models[id]?(()=>{let n=0; models[id].traverse(o=>{if(o.isMesh)n++;}); return n;})():0})));
 check(cars.every(c=>c.model && c.meshes>3), 'los 4 coches nuevos cargan con la CSP del visor '+JSON.stringify(cars));
-const buy=await p.evaluate(()=>{ const r=[]; for(const id of ['car_vortex','car_halcon','car_titan','car_mako']){ const c0=profile.coins; const msg=buy(id, ITEM[id].price); r.push({id, paid:c0-profile.coins, price:ITEM[id].price, own:!!profile.owned[id], msg}); } return r; });
+const buy=await p.evaluate(async()=>{ const r=[]; for(const id of ['car_vortex','car_halcon','car_titan','car_mako']){ const c0=profile.coins; const msg=buy(id, ITEM[id].price); r.push({id, paid:c0-profile.coins, price:ITEM[id].price, own:!!profile.owned[id], msg}); await new Promise(z=>setTimeout(z,400)); } return r; });   // purchases are spaced: a 350 ms lock blocks double clicks
 check(buy.every(b=>b.own && b.paid===b.price), 'comprar los 4 coches nuevos '+JSON.stringify(buy.map(b=>b.id+':'+b.paid)));
 await p.click('nav >> text=Garaje'); await p.click('.item-card:has-text("Mako")'); await p.waitForTimeout(800);
 check(await p.evaluate(()=>profile.eq.car==='car_mako' || myVeh==='mako'), 'equipar Mako en el garaje');

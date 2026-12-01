@@ -1,0 +1,90 @@
+const { chromium } = require('playwright'); const fs=require('fs'),path=require('path'),http=require('http');
+const PKG='/tmp/claude-0/threepkg/package'; const OUT=process.argv[2];
+const page='<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"></head><body>'+fs.readFileSync('/home/user/new/velocity-arena/web/index.html','utf8')+'</body></html>';
+const CSP="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; connect-src 'self'; img-src 'self' data: blob:";
+const srv=http.createServer((q,r)=>{r.writeHead(200,{'content-type':'text/html','content-security-policy':CSP});r.end(page);}).listen(8774);
+const results=[]; const check=(ok,msg)=>{results.push((ok?'PASS ':'FAIL ')+msg);};
+(async()=>{const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader']});const c=await b.newContext({viewport:{width:1100,height:700}});
+await c.route('https://cdn.jsdelivr.net/npm/three@0.147.0/**',r=>r.fulfill({status:200,contentType:'application/javascript',headers:{'access-control-allow-origin':'*'},body:fs.readFileSync(path.join(PKG,r.request().url().split('three@0.147.0/')[1]))}));
+await c.route('https://fonts.googleapis.com/**',r=>r.fulfill({status:200,contentType:'text/css',body:''}));
+await c.addInitScript("localStorage.setItem('va_preset','competitive')");
+const p=await c.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message)); p.on('console',m=>{if(m.type()==='error')errs.push(m.text().slice(0,200));});
+const tap=async(scope,txt,sel='button,.navtab,.tab,.pc-cell,.item-card,.scard,.hub')=>{ const ok=await p.evaluate(([scope,txt,sel])=>{ const root=document.querySelector(scope)||document; const el=[...root.querySelectorAll(sel)].find(e=>e.textContent.includes(txt) && e.offsetParent!==null); if(!el) return false; el.click(); return true; },[scope,txt,sel]); if(!ok) throw new Error('tap: no '+scope+' / '+txt); await p.waitForTimeout(150); };
+const card=async(name,sel='.item-card')=>{ const ok=await p.evaluate(([name,sel])=>{ const el=[...document.querySelectorAll(sel)].find(e=>{ const b=e.querySelector('b'); return b && b.textContent.trim()===name; }); if(!el) return false; el.click(); return true; },[name,sel]); if(!ok) throw new Error('card: no '+name); await p.waitForTimeout(150); };
+await p.goto('http://localhost:8774/'); await p.waitForFunction(()=>Object.keys(models).length===10,null,{timeout:90000}); await p.waitForTimeout(800);
+check(await p.evaluate(()=>Object.keys(models).length===10), 'los 10 coches cargan con la CSP del visor');
+check(await p.evaluate(()=>profile.coins===500 && ctlScheme==='pro'), 'perfil nuevo: 500 CR y esquema Pro PC');
+await p.screenshot({path:OUT+'/p_menu.png'});
+// ---- controls in a solo match
+await p.click('.mode:has-text("Contra bots")'); await p.click('text=Empezar'); await p.waitForFunction(()=>game.world.phase==='play',null,{timeout:90000});
+const box=await p.evaluate(()=>{const r=renderer.domElement.getBoundingClientRect(); return [r.x+r.width/2, r.y+r.height*0.75];});
+await p.mouse.move(box[0],box[1]);
+await p.mouse.down({button:'right'}); await p.waitForTimeout(400); await p.mouse.up({button:'right'});
+check(await p.evaluate(()=>game.world.cars[game.myCar].hasJumped || game.world.cars[game.myCar].pos.y>0.4), 'clic derecho = salto');
+await p.waitForTimeout(1500);
+await p.mouse.down({button:'left'}); await p.waitForTimeout(300);
+check(await p.evaluate(()=>game.world.cars[game.myCar].boosting), 'clic izquierdo = turbo'); await p.mouse.up({button:'left'});
+const cam0=await p.evaluate(()=>ballCam); await p.keyboard.press('Space'); check(await p.evaluate((c0)=>ballCam!==c0, cam0), 'Espacio cambia la cámara de balón');
+await p.keyboard.down('ShiftLeft'); await p.waitForTimeout(100); check(await p.evaluate(()=>game.world.cars[game.myCar].ctl.h), 'Shift = derrape'); await p.keyboard.up('ShiftLeft');
+// ---- match rewards: shorten the match and finish it
+await p.evaluate(()=>{ game.playT=75; game.world.score=[1,0]; game.world.left=0.5; });
+await p.waitForFunction(()=>game && game.world.phase==='end',null,{timeout:90000}); await p.waitForTimeout(3500);
+const rw=await p.evaluate(()=>({coins:profile.coins, xp:profile.xp, matches:profile.stats.matches, view:panel.dataset.view, hidden:panel.hidden}));
+check(rw.matches===1 && rw.coins>500 && rw.xp>0 && rw.view==='results' && !rw.hidden, 'fin de partida da CR y XP y muestra resultados '+JSON.stringify(rw));
+await p.screenshot({path:OUT+'/p_results.png'});
+await p.evaluate(()=>{ leaveRoom(); endGame(); mainMenu(); });
+// ---- rebinding
+await tap('nav','Ajustes'); await p.click('button:has-text("Controles")'); await p.click('.binds button >> nth=0'); await p.keyboard.press('KeyJ');
+check(await p.evaluate(()=>binds.jump[0]==='KeyJ' && ctlScheme==='custom' && JSON.parse(localStorage.getItem('va_binds')).jump[0]==='KeyJ'), 'reasignar salto a J se aplica y se guarda');
+await p.screenshot({path:OUT+'/p_controls.png'});
+await p.click('text=Pro PC'); check(await p.evaluate(()=>binds.jump[0]==='Mouse2' && ctlScheme==='pro'), 'volver al esquema Pro PC');
+await p.click('text=Volver');
+// ---- shop (catalogue, inspection, two-step purchase)
+await tap('nav','Tienda'); await tap('.tabs','Catálogo'); await tap('.tabs.sub','Coche');
+const c0=await p.evaluate(()=>profile.coins);
+await card('Specter','.scard'); await tap('.panel','Comprar ·');
+check(await p.evaluate((c0)=>profile.coins===c0 && !profile.owned.car_specter && panel.textContent.includes('Te faltan'), c0), 'sin saldo no se puede comprar (y lo explica)');
+await p.evaluate(()=>{ profile.coins=6000; saveProfile(); shopTab='cat'; shopCat='car'; shopMenu(); });
+await card('Striker','.scard'); await p.waitForTimeout(300);
+check(await p.evaluate(()=>showcase && showcase.veh==='striker' && profile.eq.car!=='car_striker' && !profile.owned.car_striker), 'inspeccionar Striker lo muestra sin equiparlo ni comprarlo');
+const spr=await p.evaluate(()=>ITEM.car_striker.price);
+await tap('.panel','Comprar ·'); check(await p.evaluate(()=>!profile.owned.car_striker), 'el primer clic solo pide confirmación');
+await tap('.panel','Confirmar compra');
+check(await p.evaluate((pr)=>profile.owned.car_striker===1 && profile.coins===6000-pr, spr), 'comprar Striker descuenta '+spr+' CR');
+await p.evaluate(()=>{ while(popQ.length) popQ.shift(); nextPop(); });
+await p.screenshot({path:OUT+'/p_shop.png'});
+await tap('.panel','Volver a la tienda');
+// ---- garage: equip car, paint and rims
+await tap('nav','Garaje'); await tap('.gtabs','Coche'); await card('Striker');
+check(await p.evaluate(()=>profile.eq.car==='car_striker' && myVeh==='striker' && showcase && showcase.veh==='striker'), 'equipar Striker en el garaje');
+await p.evaluate(()=>{ profile.owned.trail_rainbow=1; profile.owned.fin_chrome=1; profile.owned.rim_neon=1; saveProfile(); });
+await tap('.gtabs','Pintura'); await card(await p.evaluate(()=>ITEM.fin_chrome.name));
+await tap('.gtabs','Llantas'); await card(await p.evaluate(()=>ITEM.rim_neon.name));
+check(await p.evaluate(()=>profile.eq.finish==='fin_chrome' && profile.eq.rims==='rim_neon'), 'equipar pintura y llantas');
+await p.evaluate(()=>{ panel.hidden=true; }); await p.waitForTimeout(2500); await p.screenshot({path:OUT+'/p_garage.png'}); await p.evaluate(()=>{ panel.hidden=false; });
+await tap('.panel','Listo');
+// ---- spin
+await tap('.panel','Ruleta diaria'); await tap('.panel','Girar'); await p.waitForTimeout(4500);
+const sp=await p.evaluate(()=>({day:profile.spinDay, today:today(), avail:spinAvailable(), txt:document.getElementById('spinRes').textContent}));
+check(sp.day===sp.today && !sp.avail && sp.txt.startsWith('Premio'), 'ruleta: una tirada, premio aplicado ('+sp.txt+')');
+await p.screenshot({path:OUT+'/p_spin.png'});
+check(await p.evaluate(()=>doSpin()===null), 'segunda tirada del día bloqueada');
+await p.evaluate(()=>{ while(popQ.length) popQ.shift(); nextPop(); mainMenu(); });
+// ---- Velocity Pass: claim all up to tier 3
+await p.evaluate(()=>{ profile.pass.xp=PASS.tierXP*2+500; profile.pass.cf=[]; profile.pass.cp=[]; saveProfile(); mainMenu(); });
+await tap('nav','Pase');
+const before=await p.evaluate(()=>({coins:profile.coins, tier:passInfo().tier, pend:passClaimable().length, exp:[1,2,3].reduce((a,t)=>a+passReward('f',t).coins,0)}));
+await tap('.pass-head','Reclamar todo'); await p.evaluate(()=>{ while(popQ.length) popQ.shift(); nextPop(); });
+const after=await p.evaluate(()=>({coins:profile.coins, cf:profile.pass.cf.slice().sort(), carbon:!!profile.owned.dec_carbon, pend:passClaimable().length}));
+check(before.tier===3 && after.cf.join()==='1,2,3' && after.carbon && after.pend===0 && after.coins===before.coins+before.exp, 'pase nivel 3: reclamar 1-3 de la pista gratis (Fibra de carbono + '+before.exp+' CR) '+JSON.stringify([before,after]));
+check(await p.evaluate(()=>claimPass('f',1)===null), 'no se puede reclamar dos veces');
+await p.screenshot({path:OUT+'/p_pass.png'});
+// ---- persistence
+const saved=await p.evaluate(()=>JSON.stringify({c:profile.coins,o:Object.keys(profile.owned).length,e:profile.eq}));
+await p.reload(); await p.waitForTimeout(3000);
+check(await p.evaluate((s)=>JSON.stringify({c:profile.coins,o:Object.keys(profile.owned).length,e:profile.eq})===s, saved), 'el progreso sigue tras recargar');
+check(await p.evaluate(()=>{ localStorage.setItem('va_profile', JSON.stringify({coins:-5, owned:{hack:1}, eq:{car:'car_specter'}})); return true; }), 'prep');
+await p.reload(); await p.waitForTimeout(2500);
+check(await p.evaluate(()=>profile.coins===0 && !profile.owned.hack && profile.eq.car==='car_velocity_x'), 'guardado manipulado se sanea (sin saldo negativo ni coches no poseídos)');
+results.push('ERRORS '+JSON.stringify(errs.slice(0,5)));
+console.log(results.join('\n')); await b.close(); srv.close();})();
