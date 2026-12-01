@@ -1,0 +1,40 @@
+appId: org.nexusbrowser.app
+productName: NEXUS Browser
+copyright: Copyright © 2026 NEXUS Browser contributors
+directories:
+  output: release
+  buildResources: resources
+files:
+  - dist/**/*
+  - package.json
+  - resources/filters/**/*
+  - "!**/*.map"
+asarUnpack:
+  - node_modules/pdfjs-dist/**/*
+protocols:
+  - name: Web
+    schemes: [http, https]
+linux:
+  target: [AppImage, deb, tar.gz]
+  category: Network;WebBrowser
+  icon: resources/icon.png
+  mimeTypes: [text/html, x-scheme-handler/http, x-scheme-handler/https]
+  desktop:
+    entry:
+      StartupWMClass: nexus-browser
+win:
+  target: [nsis, zip]
+  icon: resources/icon.png
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+mac:
+  target: [dmg, zip]
+  category: public.app-category.productivity
+  icon: resources/icon.png
+  hardenedRuntime: true
+publish:
+  provider: github
+  owner: tanquecamposc-afk
+  repo: new
+  releaseType: release
