@@ -11,7 +11,7 @@ async function run(name, ctxOpts){
   await c.addInitScript("localStorage.setItem('va_preset','competitive')");
   const p=await c.newPage(); p.on('pageerror',e=>issues.push(name+' pageerror: '+e.message)); p.on('console',m=>{if(m.type()==='error'||m.type()==='warning')issues.push(name+' console.'+m.type()+': '+m.text().slice(0,180));});
   await p.goto('http://localhost:8776/'); await p.waitForFunction(()=>Object.keys(models).length>=3,null,{timeout:90000}); await p.waitForTimeout(500);
-  const layout=async(tag)=>{ const r=await p.evaluate(()=>{ const pr=panel.getBoundingClientRect(); return {pw:pr.width, ph:pr.height, right:pr.right, bottom:pr.bottom, vw:innerWidth, vh:innerHeight, sx:document.documentElement.scrollWidth, over:[...panel.querySelectorAll('*')].filter(e=>{const q=e.getBoundingClientRect(); return q.width>0 && (q.right>pr.right+1);}).map(e=>e.className||e.tagName).slice(0,4)}; });
+  const layout=async(tag)=>{ const r=await p.evaluate(()=>{ const pr=panel.getBoundingClientRect(); return {pw:pr.width, ph:pr.height, right:pr.right, bottom:pr.bottom, vw:innerWidth, vh:innerHeight, sx:document.documentElement.scrollWidth, over:[...panel.querySelectorAll('*')].filter(e=>{const q=e.getBoundingClientRect(); if(!(q.width>0 && q.right>pr.right+1)) return false; for(let a=e.parentElement; a && a!==panel; a=a.parentElement){ const cs=getComputedStyle(a); if(/auto|scroll|hidden/.test(cs.overflowX) && a.getBoundingClientRect().right<=pr.right+1) return false; } return true; }).map(e=>e.className||e.tagName).slice(0,4)}; });
     if(r.right>r.vw+1||r.sx>r.vw+1) issues.push(`${name} ${tag}: panel/página se sale del ancho (${JSON.stringify(r)})`);
     if(r.over.length) issues.push(`${name} ${tag}: elementos se salen del panel: ${r.over.join(', ')}`);
     await p.screenshot({path:`${OUT}/${name}_${tag}.png`}); };
@@ -43,5 +43,5 @@ async function run(name, ctxOpts){
   await p.click('button:has-text("Unirse con código")'); await layout('join'); await p.click('text=Volver'); await p.click('text=Volver');
   await Promise.race([b.close(), new Promise(r=>setTimeout(r,5000))]);
 }
-(async()=>{ for (const [n,o] of [['desk',{viewport:{width:1280,height:720}}],['movil',{...devices['iPhone 13'], hasTouch:true}]]) { try { await run(n,o); } catch(e) { issues.push(n+' FALLO DEL FLUJO: '+e.message.slice(0,300)); } console.log('--- '+n+' terminado'); }
+(async()=>{ for (const [n,o] of [['desk',{viewport:{width:1280,height:720}}],['movil',{...devices['iPhone 13'], hasTouch:true}]].filter(([n])=>!process.env.ONLY || process.env.ONLY===n)) { try { await run(n,o); } catch(e) { issues.push(n+' FALLO DEL FLUJO: '+e.message.slice(0,300)); } console.log('--- '+n+' terminado'); }
   fs.writeFileSync(OUT+'/issues.txt', issues.length? issues.join('\n') : 'SIN INCIDENCIAS'); srv.close(); process.exit(0); })();

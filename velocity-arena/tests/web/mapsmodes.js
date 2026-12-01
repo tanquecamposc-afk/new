@@ -24,10 +24,12 @@ await startSolo('gigante','centro');
 const gi=await p.evaluate(()=>({r:game.world.ball.r, m:game.world.ball.m, sc:ballMesh.scale.x, R:C.ballR, M:C.ballM}));
 check(Math.abs(gi.r-2.0)<1e-6 && Math.abs(gi.sc-2.0/gi.R)<0.01 && gi.m<gi.M, 'balón gigante: radio 2.0 y malla escalada '+JSON.stringify(gi));
 await p.evaluate(()=>{ panel.hidden=true; }); await p.waitForTimeout(800); await p.screenshot({path:OUT+'/mode_gigante.png'});
-const drop=async()=>p.evaluate(async()=>{ const b=game.world.ball; for(const c of game.world.cars){c.skill=0;} b.pos.set(30,18,0); b.vel.set(0,0,0); b.w.set(0,0,0); const y0=b.pos.y; await new Promise(r=>setTimeout(r,600)); return {dy:y0-b.pos.y, g:C.g}; });
+// measured on simulation ticks, not wall-clock time (under load the sim may advance very little in 600 ms)
+const drop=async()=>p.evaluate(async()=>{ const b=game.world.ball; for(const c of game.world.cars){c.skill=0;} b.pos.set(30,18,0); b.vel.set(0,0,0); b.w.set(0,0,0); const y0=b.pos.y, t0=game.world.tick;
+  await new Promise(r=>{ const f=()=>{ if(game.world.tick-t0>=36) r(); else setTimeout(f,15); }; f(); }); const t=(game.world.tick-t0)/120, dy=y0-b.pos.y; return {dy, ticks:game.world.tick-t0, a:+(2*dy/(t*t)).toFixed(3), g:C.g}; });
 await startSolo('futbol','centro'); const d1=await drop();
 await startSolo('lunar','centro'); const d2=await drop();
-check(Math.abs(d2.g-2.6)<1e-6 && d2.dy>0 && d1.dy/d2.dy>2 && d1.dy/d2.dy<3.2, 'gravedad lunar: el balón cae ~2,5 veces más lento '+JSON.stringify({normal:d1,lunar:d2}));
+check(Math.abs(d2.g-2.6)<1e-6 && d2.dy>0 && d1.a/d2.a>2 && d1.a/d2.a<3.2, 'gravedad lunar: el balón acelera al caer ~2,5 veces menos ('+(d1.a/d2.a).toFixed(2)+'×) '+JSON.stringify({normal:d1,lunar:d2}));
 // lunar jump height of the car vs normal is measured through the same gravity; also gravity restored on exit
 await p.evaluate(()=>{ leaveRoom(); endGame(); mainMenu(); }); check(await p.evaluate(()=>C.g===6.5), 'al salir se restaura la gravedad normal');
 // SEEKER
