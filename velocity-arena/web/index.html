@@ -529,6 +529,8 @@ body.menu .panel[data-view="garage"] { width: min(580px, calc(100% - 32px)); }
 /* garage */
 .gtabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 .gtabs .tab { flex: none; }
+.gtabs { -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); }
+.gtabs.end { -webkit-mask-image: none; mask-image: none; }
 .g-filters { display: grid; grid-template-columns: 1fr 160px; gap: 8px; align-items: end; }
 .g-filters input[type=search] { width: 100%; padding: 9px 10px; border: 0; background: var(--surface-2); color: var(--ink); font: inherit; }
 .presets { display: flex; gap: 4px; }
@@ -5470,7 +5472,11 @@ function garageMenu() {
   if (garageTab === "car") { const v = VEH[myVeh]; nodes.push(h("p", { class: "note", text: v.family + " · hitbox " + (v.hb.z * 2).toFixed(2) + " × " + (v.hb.x * 2).toFixed(2) + " × " + (v.hb.y * 2).toFixed(2) + " m. Todos los coches usan hitbox de familia: nadie compra ventaja." })); }
   nodes.push(h("small", { class: "lbl", text: "Arrastra el coche para girarlo · rueda para acercar" }), inspectControls({ type: garageTab, id: profile.eq.goal }), btn("Listo", "", mainMenu, true));
   showPanel(nodes, "garage");
+  // the category row scrolls sideways: keep the chosen category in view after the panel is rebuilt
+  const gt = panel.querySelector(".gtabs"), on = gt && gt.querySelector(".tab.on");
+  if (gt && on) { gt.scrollLeft = Math.max(0, on.offsetLeft - gt.offsetLeft - gt.clientWidth / 2 + on.clientWidth / 2); scrollEdge(gt); gt.addEventListener("scroll", () => scrollEdge(gt), { passive: true }); }
 }
+function scrollEdge(el) { el.classList.toggle("end", el.scrollLeft + el.clientWidth >= el.scrollWidth - 4); }
 let garageMsg = "";
 // ======================================================================= Challenges
 let chTab = "d";

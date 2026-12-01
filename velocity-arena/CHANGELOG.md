@@ -1,5 +1,31 @@
 # Changelog
 
+## [1.7.0] — 2026-12-01 — Velocity Pass, tienda, cosméticos, economía y progresión
+Especificación: `docs/PROMPT_PASE_TIENDA.md`. Resultado, economía y límites: `docs/FASE_1_7.md`.
+Catálogo generado desde el juego: `docs/CATALOGO.md`. Solo versión web; Godot sin cambios.
+### Añadido
+- **Velocity Pass** de 100 niveles (gratis y premium por 1.000 CR virtuales), niveles extra tras el 100,
+  hitos, presentación del nivel 100, reclamar uno o todos, estadísticas de temporada y vista previa
+  real de cada recompensa (en el coche, en la tarjeta de jugador, explosión y sonido de motor).
+- **Tienda** con destacado, diario, semanal, paquetes, colección Ignición, catálogo e historial;
+  rotación por fecha UTC; inspección 3D con el coche real (girar, zoom, turbo, ruedas, explosión);
+  compra en dos pasos con validación de id, precio, saldo y propiedad, y bloqueo de doble clic.
+- **183 cosméticos originales** en 13 categorías y 8 rarezas: decoraciones procedurales (8 animadas
+  por shader), llantas con acabados, turbos y explosiones con efectos propios, estelas de ruedas,
+  motores, estandartes, avatares, títulos y marcos. Todos obtenibles; ninguno afecta a la física.
+- **Garaje** con búsqueda, filtros, favoritos, recientes, preajustes y colores principal/secundario.
+- **Desafíos** diarios, semanales y de temporada con reclamación manual; solo cuentan partidas terminadas.
+- **Resultados** con desglose de XP y barras animadas (se pueden saltar); **perfil** con historial de créditos.
+- Menús con **mando** (cruceta, A, B, LB/RB, Start) y con flechas del teclado.
+- Cosméticos sincronizados en línea (decoración, colores, estela de ruedas, además de lo anterior).
+### Corregido (respecto a la 1.6 publicada)
+- Las llantas brillantes (Neón, Oro competitivo) habían perdido el brillo al fusionar las ruedas en la 1.6.
+- En móvil, el garaje tapaba el coche entero; ahora el coche queda arriba y el panel abajo.
+- El rótulo de fin de partida quedaba detrás del panel de resultados.
+### Cambiado
+- Pase a 2.000 XP por nivel: con 1.000 un jugador casual lo terminaba en 5 de las 13 semanas.
+- La escena 3D del menú no se dibuja cuando la tienda, los desafíos o el perfil la tapan entera.
+
 ## [1.6.0] — 2026-11-30 — rendimiento, fluidez y corrección de errores
 Causas raíz y soluciones de cada error: `docs/PROMPT_RENDIMIENTO.md`. Pruebas: `tests/web/`.
 ### Corregido
